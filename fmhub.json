@@ -1,0 +1,9 @@
+{
+  "what": "Yellow acid analog bass line synth inspired by the TD-3-AM: PolyBLEP saw and drooping square VCO, 2x oversampled 4-pole coupled diode ladder VCF, C13 accent circuit, 60ms RC slide, DS-1 distortion with live scope, 64-pattern Pitch/Time/Grid sequencer, randomizer, and Acid Smiley UI.",
+  "author": "lorien-danger",
+  "kinds": ["synth"],
+  "play": "https://lorien-danger.github.io/fm1-td3-am/emu/",
+  "image": "docs/img/screen-main.png",
+  "color": "#FBBA0D",
+  "sounds": "none"
+}

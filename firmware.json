@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "td3am",
+  "name": "TD-3-AM",
+  "author": "lorien-danger",
+  "license": "MPL-2.0",
+  "tagline": "Yellow Acid Analog Bass Line Synthesizer (VCO / Diode VCF / DS-1 Distortion)",
+  "description": "Turns the M-VAVE FM-1 into a Yellow Acid analog bass line synthesizer inspired by the TD-3-AM, with a PolyBLEP Saw/Square VCO, 2x oversampled 4-pole coupled diode ladder VCF, Q25+C13 accent circuit, 60ms RC slide, DS-1 distortion with live oscilloscope, 64-pattern Pitch/Time/Grid sequencer, randomizer, and Acid Smiley front panel.",
+  "tags": ["synth", "sequencer", "midi"],
+  "install": "https://lorien-danger.github.io/fm1-td3-am/install/",
+  "site": "https://lorien-danger.github.io/fm1-td3-am/",
+  "source": "https://github.com/lorien-danger/fm1-td3-am",
+  "screenshot": "docs/img/screen-main.png",
+  "hardware": {
+    "models": ["FM-1"],
+    "flash": ["856014", "B36014"],
+    "features": ["bluetooth-midi", "usb-audio-in", "usb-audio-out", "velocity", "pressure", "screen-reader", "screen-mirror", "companion"]
+  },
+  "credits": "Built on fm1-base and felucca-bsp (from Felucca by Leo Kuroshita / Hugelton Instruments)."
+}

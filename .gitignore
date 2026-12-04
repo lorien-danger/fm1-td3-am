@@ -1,0 +1,17 @@
+# Build outputs & generated web assets
+app/build/
+build/
+app/web/words/
+
+# Local emulator checkout & toolchain caches (not part of firmware source)
+fm1-emu/
+.toolchain/
+.venv/
+
+# Audio captures & OS clutter (keep repo free of .wav files for The Firmware Hub check)
+*.wav
+*.raw
+*.ppm
+.DS_Store
+__pycache__/
+*.pyc

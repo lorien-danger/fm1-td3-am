@@ -1,0 +1,107 @@
+# Comprehensive TD-3-AM host simulator test & screenshot capture script
+master 3200
+wait 100
+
+# 1. Verify initial Main view defaults
+expect view 0
+expect playing 0
+expect wave 0
+expect dist_on 0
+expect cutoff 340
+expect reso 740
+expect bpm 132
+shot screen-main.png
+
+# 2. Press PLAY -> start Acid Trax, let it run, tweak Cutoff/Reso, capture playing screenshot & WAV!
+wav acid_session.wav
+tap PLAY
+expect playing 1
+wait 150
+shot screen-playing.png
+spin K1 10
+expect cutoff 540
+spin K2 6
+expect reso 860
+spin ALGO 5
+expect accent 860
+wait 400
+# Flip WAVEFORM to SQUARE with EDIT
+tap EDIT
+expect wave 1
+wait 350
+# Flip DISTORTION ON with ENV
+tap ENV
+expect dist_on 1
+wait 450
+
+# 3. Switch to FX (Distortion + Live Oscilloscope) view & tweak Drive/Tone
+tap FX
+expect view 1
+wait 150
+spin K1 8
+expect dist_drive 780
+spin K2 8
+expect dist_tone 720
+wait 250
+shot screen-dist.png
+
+# 4. Switch to SEQ view, test Grid Edit, Pitch Write, Accent/Slide toggles, capture screenshot
+tap SEQ
+expect view 2
+wait 100
+spin SELECT 2
+expect edit_step 2
+tap ENV
+tap LFO
+wait 80
+shot screen-seq.png
+# Test classic Pitch Write mode
+tap REC
+expect mode 2
+tapkey 7 115
+tapkey 12 90
+tapkey 14 120
+expect edit_step 3
+wait 80
+
+# 5. Switch to GLO (Track / Pattern Group / Sync / MIDI) view & capture screenshot
+tap GLO
+expect view 3
+wait 100
+spin SELECT 2
+wait 80
+shot screen-glo.png
+
+# 6. Test RAND acid generator & Save/Reboot flash persistence!
+tap HOME
+expect view 0
+tap ARP
+expect dirty 1
+wait 100
+tap PLAY
+expect playing 0
+wavstop
+tap SAVE
+expect dirty 0
+expect store_writes >1
+
+# Reboot and verify saved state survives power cycle!
+reboot
+wait 100
+expect wave 1
+expect dist_on 1
+expect cutoff 540
+expect reso 860
+expect dist_drive 780
+expect dist_tone 720
+
+# 7. Test external MIDI Note In & CC74 Cutoff automation!
+midi USB B0 4A 64
+wait 40
+expect cutoff 787
+midi USB 90 24 78
+wait 100
+expect note 36
+midi USB 80 24 00
+wait 60
+expect note -1
