@@ -23,14 +23,14 @@
 #define C_TD_SCOPE_GRD RGB( 46,  42,  26)   /* Oscilloscope subtle grid */
 
 /* Integer formatting helpers (no printf/libc bloat) */
-static void u_cat(char *dst, const char *src)
+static void td_cat(char *dst, const char *src)
 {
     while (*dst) dst++;
     while (*src) *dst++ = *src++;
     *dst = 0;
 }
 
-static void u_int(int32_t v, char *out)
+static void td_int(int32_t v, char *out)
 {
     char t[12];
     int n = 0;
@@ -41,15 +41,15 @@ static void u_int(int32_t v, char *out)
     *out = 0;
 }
 
-static void u_note(int32_t note, char *out)
+static void td_note(int32_t note, char *out)
 {
     static const char *const NM[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
     char ob[8];
     if (note < 0) { out[0] = '-'; out[1] = '-'; out[2] = 0; return; }
     out[0] = 0;
-    u_cat(out, NM[note % 12]);
-    u_int(note / 12 - 1, ob);
-    u_cat(out, ob);
+    td_cat(out, NM[note % 12]);
+    td_int(note / 12 - 1, ob);
+    td_cat(out, ob);
 }
 
 /* ================= Vector Graphics Primitives on cv_px ================= */
@@ -532,16 +532,16 @@ static void draw_main_top(const td3_ui_t *u, const td3_settings_t *cfg,
     } else {
         /* Pattern badge (shows queued pattern flashing if switching!) */
         td3_pat_label(seq->cur_pat, buf);
-        if (seq->chain_ab) u_cat(buf, "+");
+        if (seq->chain_ab) td_cat(buf, "+");
         td_bar(78, 3, 44, 15, buf, C_TD_CHAR, C_TD_BG);
 
         /* Tempo BPM */
-        u_int((int32_t)(cfg->bpm_x10 / 10u), buf);
-        u_cat(buf, seq->ext_clock_active ? " EXT" : " BPM");
+        td_int((int32_t)(cfg->bpm_x10 / 10u), buf);
+        td_cat(buf, seq->ext_clock_active ? " EXT" : " BPM");
         cv_text(126, 4, &FONT_XS, buf, C_TD_INK);
 
         /* Current live note + Play LED */
-        u_note(meter->current_note, num);
+        td_note(meter->current_note, num);
         td_bar(186, 3, 34, 15, num, meter->accent_active ? C_TD_ACC_ORG : C_TD_CHAR,
                meter->accent_active ? C_WHITE : C_TD_BG);
         td_led(229, 10, 4, seq->playing, seq->bar_led ? C_TD_LED_ON : C_TD_LED_GRN);
@@ -558,8 +558,8 @@ static void draw_main_top(const td3_ui_t *u, const td3_settings_t *cfg,
     static const int32_t KX[4] = {30, 90, 150, 210};
     uint16_t kvals[4] = {cfg->cutoff, cfg->resonance, cfg->env_mod, cfg->decay};
     for (int i = 0; i < 4; i++) {
-        u_int((int32_t)(kvals[i] / 10u), buf);
-        u_cat(buf, "%");
+        td_int((int32_t)(kvals[i] / 10u), buf);
+        td_cat(buf, "%");
         td_text_cx(KX[i] - 20, 81, 40, &FONT_T, buf, (active_k == i) ? C_TD_LED_ON : C_TD_CHAR);
     }
 
@@ -607,16 +607,16 @@ static void draw_main_bottom(const td3_ui_t *u, const td3_settings_t *cfg,
     td_draw_wave_switch(7, 6, cfg->waveform);
     cv_text(6, 23, &FONT_T, cfg->waveform ? "SQUARE" : "SAWTOOTH", C_TD_INK);
     buf[0] = 0;
-    u_cat(buf, "TUNE ");
-    if (cfg->tune > 0) u_cat(buf, "+");
-    u_int(cfg->tune, t2);
-    u_cat(buf, t2);
+    td_cat(buf, "TUNE ");
+    if (cfg->tune > 0) td_cat(buf, "+");
+    td_int(cfg->tune, t2);
+    td_cat(buf, t2);
     cv_text(6, 36, &FONT_T, buf, C_TD_CHAR);
 
     /* Box 2 content: ACCENT silver knob (controlled by ALGO encoder!) + live C13 level */
     td_draw_knob(103, 21, 14, (int32_t)cfg->accent, "", active_k == 4);
-    u_int((int32_t)(cfg->accent / 10u), buf);
-    u_cat(buf, "%");
+    td_int((int32_t)(cfg->accent / 10u), buf);
+    td_cat(buf, "%");
     td_text_cx(76, 38, 54, &FONT_T, buf, (active_k == 4) ? C_TD_LED_ON : C_TD_INK);
 
     /* Box 3 content: THE ICONIC ACID SMILEY (centered at x=160, local y=24 => screen y=144!) */
@@ -636,22 +636,22 @@ static void draw_main_bottom(const td3_ui_t *u, const td3_settings_t *cfg,
 
     /* Authentic TD-3 dark charcoal mode header bar above step buttons */
     buf[0] = 0;
-    u_cat(buf, td3_mode_name(seq->mode));
-    if (seq->live_rec_armed) u_cat(buf, " [REC]");
+    td_cat(buf, td3_mode_name(seq->mode));
+    if (seq->live_rec_armed) td_cat(buf, " [REC]");
     td_bar(4, 54, 108, 13, buf, seq->live_rec_armed ? C_TD_LED_ON : C_TD_CHAR,
            seq->live_rec_armed ? C_WHITE : C_TD_BG);
 
     /* Right side header: Length / Triplet / Transpose / Dirty */
     buf[0] = 0;
-    u_int(pat->length, t2); u_cat(buf, t2); u_cat(buf, pat->triplet ? "T " : "ST ");
+    td_int(pat->length, t2); td_cat(buf, t2); td_cat(buf, pat->triplet ? "T " : "ST ");
     if (cfg->transpose != 0) {
-        u_cat(buf, "TR");
-        if (cfg->transpose > 0) u_cat(buf, "+");
-        u_int(cfg->transpose, t2);
-        u_cat(buf, t2);
+        td_cat(buf, "TR");
+        if (cfg->transpose > 0) td_cat(buf, "+");
+        td_int(cfg->transpose, t2);
+        td_cat(buf, t2);
     } else {
-        u_cat(buf, cfg->waveform ? "SQR" : "SAW");
-        if (seq->dirty) u_cat(buf, " *");
+        td_cat(buf, cfg->waveform ? "SQR" : "SAW");
+        if (seq->dirty) td_cat(buf, " *");
     }
     td_bar(116, 54, 120, 13, buf, C_TD_CHAR, C_TD_BG);
 
@@ -686,11 +686,11 @@ static void draw_dist_view(const td3_ui_t *u, const td3_settings_t *cfg,
     td_draw_knob(120, 64, 20, (int32_t)cfg->dist_tone,  "TONE",       active_k == 1);
     td_draw_knob(196, 64, 20, (int32_t)cfg->dist_level, "LEVEL",      active_k == 2);
 
-    u_int((int32_t)(cfg->dist_drive / 10u), buf); u_cat(buf, "%");
+    td_int((int32_t)(cfg->dist_drive / 10u), buf); td_cat(buf, "%");
     td_text_cx(20, 91, 48, &FONT_XS, buf, C_TD_INK);
-    u_int((int32_t)(cfg->dist_tone / 10u), buf); u_cat(buf, "%");
+    td_int((int32_t)(cfg->dist_tone / 10u), buf); td_cat(buf, "%");
     td_text_cx(96, 91, 48, &FONT_XS, buf, C_TD_INK);
-    u_int((int32_t)(cfg->dist_level / 10u), buf); u_cat(buf, "%");
+    td_int((int32_t)(cfg->dist_level / 10u), buf); td_cat(buf, "%");
     td_text_cx(172, 91, 48, &FONT_XS, buf, C_TD_INK);
 
     td_hline(4, 111, 232, C_TD_INK);
@@ -702,10 +702,10 @@ static void draw_dist_view(const td3_ui_t *u, const td3_settings_t *cfg,
     /* Live Oscilloscope label + live VCF cutoff Hz readout */
     cv_text(8, 0, &FONT_T, "ANALOG OUTPUT SCOPE", C_TD_INK);
     buf[0] = 0;
-    u_cat(buf, "VCF ");
-    u_int((int32_t)meter->cutoff_hz, num);
-    u_cat(buf, num);
-    u_cat(buf, " HZ");
+    td_cat(buf, "VCF ");
+    td_int((int32_t)meter->cutoff_hz, num);
+    td_cat(buf, num);
+    td_cat(buf, " HZ");
     cv_text(232 - text_w(&FONT_T, buf), 0, &FONT_T, buf, C_TD_CHAR);
 
     td_draw_scope(6, 14, 228, 56, meter, cfg->dist_on);
@@ -714,9 +714,9 @@ static void draw_dist_view(const td3_ui_t *u, const td3_settings_t *cfg,
     td_bar(6, 75, 228, 12, "ACID CIRCUIT MODS  (STOCK = ALL OFF)", C_TD_CHAR, C_TD_BG);
 
     /* 3 tactile mod badges */
-    buf[0] = 0; u_cat(buf, "SUB:");
-    if (cfg->mod_sub == 0u) u_cat(buf, "OFF");
-    else { u_int(cfg->mod_sub, num); u_cat(buf, num); }
+    buf[0] = 0; td_cat(buf, "SUB:");
+    if (cfg->mod_sub == 0u) td_cat(buf, "OFF");
+    else { td_int(cfg->mod_sub, num); td_cat(buf, num); }
     td_bar(6, 90, 72, 15, buf, cfg->mod_sub ? C_TD_ACC_ORG : C_TD_SILV,
            cfg->mod_sub ? C_WHITE : C_TD_INK);
 
@@ -756,9 +756,9 @@ static void draw_seq_view(const td3_ui_t *u, const td3_settings_t *cfg,
            (seq->mode == TD3_MODE_PITCH_WR || seq->mode == TD3_MODE_TIME_WR) ? C_WHITE : C_TD_BG);
 
     td3_pat_label(seq->cur_pat, buf);
-    u_cat(buf, "  ");
-    u_int(pat->length, num); u_cat(buf, num);
-    u_cat(buf, pat->triplet ? "T" : "S");
+    td_cat(buf, "  ");
+    td_int(pat->length, num); td_cat(buf, num);
+    td_cat(buf, pat->triplet ? "T" : "S");
     td_bar(126, 4, 72, 15, buf, C_TD_CHAR, C_TD_BG);
 
     /* Play LED + Beat LED */
@@ -771,9 +771,9 @@ static void draw_seq_view(const td3_ui_t *u, const td3_settings_t *cfg,
     cv_rect(7, 27, 226, 46, C_TD_BG_DARK);
 
     /* Left: Step number + giant Note Name */
-    buf[0] = 0; u_cat(buf, "STEP ");
-    if (es + 1u < 10u) u_cat(buf, "0");
-    u_int((int32_t)(es + 1u), num); u_cat(buf, num);
+    buf[0] = 0; td_cat(buf, "STEP ");
+    if (es + 1u < 10u) td_cat(buf, "0");
+    td_int((int32_t)(es + 1u), num); td_cat(buf, num);
     cv_text(12, 30, &FONT_XS, buf, C_TD_INK);
 
     if (is_rest) {
@@ -781,7 +781,7 @@ static void draw_seq_view(const td3_ui_t *u, const td3_settings_t *cfg,
     } else if (is_tie) {
         cv_text(12, 46, &FONT_M, "TIE", C_TD_INK);
     } else {
-        u_note((int32_t)st->note, buf);
+        td_note((int32_t)st->note, buf);
         cv_text(12, 45, &FONT_M, buf, C_TD_INK);
     }
 
@@ -793,9 +793,9 @@ static void draw_seq_view(const td3_ui_t *u, const td3_settings_t *cfg,
 
     /* OCTAVE badge */
     int32_t oct_rel = ((int32_t)st->note / 12) - 3; /* relative to C2 = 36 (oct 3 -> 0) */
-    buf[0] = 0; u_cat(buf, "OCT ");
-    if (oct_rel > 0) u_cat(buf, "+");
-    u_int(oct_rel, num); u_cat(buf, num);
+    buf[0] = 0; td_cat(buf, "OCT ");
+    if (oct_rel > 0) td_cat(buf, "+");
+    td_int(oct_rel, num); td_cat(buf, num);
     td_bar(162, 31, 66, 17, buf, C_TD_CHAR, C_TD_BG);
 
     /* ACCENT & SLIDE buttons with red LEDs just like TD-3 bottom-right panel! */
@@ -892,7 +892,7 @@ static void draw_glo_view(const td3_ui_t *u, const td3_settings_t *cfg,
     cv_begin(240, 120, C_TD_BG);
     td_bar(4, 4, 152, 15, "TD-3-AM  GLOBAL & TRACK", C_TD_INK, C_TD_BG);
     /* CPU load + battery badge */
-    val[0] = 0; u_cat(val, "CPU "); u_int((int32_t)plat_cpu_pct(), num); u_cat(val, num); u_cat(val, "%");
+    val[0] = 0; td_cat(val, "CPU "); td_int((int32_t)plat_cpu_pct(), num); td_cat(val, num); td_cat(val, "%");
     td_bar(160, 4, 76, 15, val, C_TD_CHAR, C_TD_BG);
     td_hline(4, 22, 232, C_TD_INK);
 
@@ -931,18 +931,18 @@ static void draw_glo_view(const td3_ui_t *u, const td3_settings_t *cfg,
         /* Format item value */
         val[0] = 0;
         switch (idx) {
-        case 0: u_cat(val, seq->mode == TD3_MODE_TRACK_PLAY ? "TRACK PLAY" : "PATTERN PLAY"); break;
-        case 1: u_cat(val, ((seq->cur_pat >> 4) == 0u) ? "GROUP I" : ((seq->cur_pat >> 4) == 1u) ? "GROUP II" :
+        case 0: td_cat(val, seq->mode == TD3_MODE_TRACK_PLAY ? "TRACK PLAY" : "PATTERN PLAY"); break;
+        case 1: td_cat(val, ((seq->cur_pat >> 4) == 0u) ? "GROUP I" : ((seq->cur_pat >> 4) == 1u) ? "GROUP II" :
                            ((seq->cur_pat >> 4) == 2u) ? "GROUP III" : "GROUP IV"); break;
-        case 2: u_cat(val, "TRACK "); u_int(cfg->track + 1, num); u_cat(val, num); break;
-        case 3: u_int(pat->length, val); u_cat(val, " STEPS"); break;
-        case 4: u_cat(val, pat->triplet ? "ON (12)" : "OFF (16)"); break;
-        case 5: u_int(pat->swing, val); u_cat(val, "%"); break;
-        case 6: u_cat(val, td3_sync_name(cfg->sync_mode)); break;
-        case 7: u_cat(val, "CH "); u_int(cfg->midi_ch + 1, num); u_cat(val, num); break;
-        case 8: u_cat(val, cfg->midi_out ? "ON" : "OFF"); break;
-        case 9: u_cat(val, td3_scale_name(cfg->rand_scale)); break;
-        case 10: u_cat(val, cfg->ble_off ? "OFF" : (plat_ble_connected() ? "CONNECTED" : "READY")); break;
+        case 2: td_cat(val, "TRACK "); td_int(cfg->track + 1, num); td_cat(val, num); break;
+        case 3: td_int(pat->length, val); td_cat(val, " STEPS"); break;
+        case 4: td_cat(val, pat->triplet ? "ON (12)" : "OFF (16)"); break;
+        case 5: td_int(pat->swing, val); td_cat(val, "%"); break;
+        case 6: td_cat(val, td3_sync_name(cfg->sync_mode)); break;
+        case 7: td_cat(val, "CH "); td_int(cfg->midi_ch + 1, num); td_cat(val, num); break;
+        case 8: td_cat(val, cfg->midi_out ? "ON" : "OFF"); break;
+        case 9: td_cat(val, td3_scale_name(cfg->rand_scale)); break;
+        case 10: td_cat(val, cfg->ble_off ? "OFF" : (plat_ble_connected() ? "CONNECTED" : "READY")); break;
         default: break;
         }
         cv_text(226 - text_w(&FONT_XS, val), ry + 2, &FONT_XS, val, sel ? C_WHITE : C_TD_CHAR);
@@ -960,18 +960,18 @@ static void draw_glo_view(const td3_ui_t *u, const td3_settings_t *cfg,
 
         val[0] = 0;
         switch (idx) {
-        case 0: u_cat(val, seq->mode == TD3_MODE_TRACK_PLAY ? "TRACK PLAY" : "PATTERN PLAY"); break;
-        case 1: u_cat(val, ((seq->cur_pat >> 4) == 0u) ? "GROUP I" : ((seq->cur_pat >> 4) == 1u) ? "GROUP II" :
+        case 0: td_cat(val, seq->mode == TD3_MODE_TRACK_PLAY ? "TRACK PLAY" : "PATTERN PLAY"); break;
+        case 1: td_cat(val, ((seq->cur_pat >> 4) == 0u) ? "GROUP I" : ((seq->cur_pat >> 4) == 1u) ? "GROUP II" :
                            ((seq->cur_pat >> 4) == 2u) ? "GROUP III" : "GROUP IV"); break;
-        case 2: u_cat(val, "TRACK "); u_int(cfg->track + 1, num); u_cat(val, num); break;
-        case 3: u_int(pat->length, val); u_cat(val, " STEPS"); break;
-        case 4: u_cat(val, pat->triplet ? "ON (12)" : "OFF (16)"); break;
-        case 5: u_int(pat->swing, val); u_cat(val, "%"); break;
-        case 6: u_cat(val, td3_sync_name(cfg->sync_mode)); break;
-        case 7: u_cat(val, "CH "); u_int(cfg->midi_ch + 1, num); u_cat(val, num); break;
-        case 8: u_cat(val, cfg->midi_out ? "ON" : "OFF"); break;
-        case 9: u_cat(val, td3_scale_name(cfg->rand_scale)); break;
-        case 10: u_cat(val, cfg->ble_off ? "OFF" : (plat_ble_connected() ? "CONNECTED" : "READY")); break;
+        case 2: td_cat(val, "TRACK "); td_int(cfg->track + 1, num); td_cat(val, num); break;
+        case 3: td_int(pat->length, val); td_cat(val, " STEPS"); break;
+        case 4: td_cat(val, pat->triplet ? "ON (12)" : "OFF (16)"); break;
+        case 5: td_int(pat->swing, val); td_cat(val, "%"); break;
+        case 6: td_cat(val, td3_sync_name(cfg->sync_mode)); break;
+        case 7: td_cat(val, "CH "); td_int(cfg->midi_ch + 1, num); td_cat(val, num); break;
+        case 8: td_cat(val, cfg->midi_out ? "ON" : "OFF"); break;
+        case 9: td_cat(val, td3_scale_name(cfg->rand_scale)); break;
+        case 10: td_cat(val, cfg->ble_off ? "OFF" : (plat_ble_connected() ? "CONNECTED" : "READY")); break;
         default: break;
         }
         cv_text(226 - text_w(&FONT_XS, val), ry + 2, &FONT_XS, val, sel ? C_WHITE : C_TD_CHAR);

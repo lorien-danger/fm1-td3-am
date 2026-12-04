@@ -104,10 +104,10 @@ void app_say(const char *a, const char *b)
     td3_ui_toast(&g_ui, a, b, plat_ms());
     if (ann_on()) {
         t[0] = 0;
-        u_cat(t, a ? a : "");
+        td_cat(t, a ? a : "");
         if (b && b[0]) {
-            u_cat(t, " ");
-            u_cat(t, b);
+            td_cat(t, " ");
+            td_cat(t, b);
         }
         ann_say(t, 0, ANN_NOW);
     }
@@ -130,9 +130,9 @@ static void touch_knob(uint8_t idx, const char *name, int32_t pct_or_val, const 
     g_ui.dirty_mask = 3u;
     g_seq.dirty = 1u;
     buf[0] = 0;
-    u_int(pct_or_val, num);
-    u_cat(buf, num);
-    if (suffix) u_cat(buf, suffix);
+    td_int(pct_or_val, num);
+    td_cat(buf, num);
+    if (suffix) td_cat(buf, suffix);
     app_say(name, buf);
 }
 
@@ -158,14 +158,14 @@ static void adjust_global_item(int32_t d)
     case 2: { /* TRACK 1..7 */
         int32_t t = clamp((int32_t)g_cfg.track + (d > 0 ? 1 : -1), 0, (int32_t)TD3_NUM_TRACKS - 1);
         g_cfg.track = (uint8_t)t;
-        u_int(t + 1, num);
+        td_int(t + 1, num);
         app_say("TRACK", num);
         break;
     }
     case 3: { /* PAT LENGTH 1..16 */
         int32_t nl = clamp((int32_t)pat->length + (d > 0 ? 1 : -1), 1, 16);
         pat->length = (uint8_t)nl;
-        u_int(nl, num);
+        td_int(nl, num);
         app_say("LENGTH", num);
         break;
     }
@@ -177,7 +177,7 @@ static void adjust_global_item(int32_t d)
     case 5: { /* SWING 0..50% */
         int32_t sw = clamp((int32_t)pat->swing + d * 2, 0, 50);
         pat->swing = (uint8_t)sw;
-        u_int(sw, buf); u_cat(buf, "%");
+        td_int(sw, buf); td_cat(buf, "%");
         app_say("SWING", buf);
         break;
     }
@@ -190,7 +190,7 @@ static void adjust_global_item(int32_t d)
     case 7: { /* MIDI CHANNEL 1..16 */
         int32_t ch = clamp((int32_t)g_cfg.midi_ch + (d > 0 ? 1 : -1), 0, 15);
         g_cfg.midi_ch = (uint8_t)ch;
-        u_int(ch + 1, num);
+        td_int(ch + 1, num);
         app_say("MIDI CH", num);
         break;
     }
@@ -422,19 +422,19 @@ static void handle_input(void)
                 /* SHIFT + OCT-/+: Pattern Transpose Down / Up! */
                 g_cfg.transpose = (int8_t)clamp((int32_t)g_cfg.transpose + dir, -12, 12);
                 g_seq.dirty = 1u;
-                u_int(g_cfg.transpose, tb);
+                td_int(g_cfg.transpose, tb);
                 app_say("TRANSPOSE", tb);
             } else if (g_ui.view == TD3_VIEW_SEQ) {
                 /* Transpose selected step by +/- 1 octave (TD-3 UP/DOWN!) */
                 td3_step_t *st = &pat->steps[g_seq.edit_step % pat_len];
                 st->note = (uint8_t)clamp((int32_t)st->note + dir * 12, 24, 72);
                 g_seq.dirty = 1u;
-                u_note(st->note, tb);
+                td_note(st->note, tb);
                 app_say("STEP OCT", tb);
             } else {
                 g_cfg.kbd_octave = (int8_t)clamp((int32_t)g_cfg.kbd_octave + dir, -2, 2);
                 g_seq.dirty = 1u;
-                u_int(g_cfg.kbd_octave, tb);
+                td_int(g_cfg.kbd_octave, tb);
                 app_say("OCTAVE", tb);
             }
             g_ui.dirty_mask = 3u;
@@ -671,9 +671,9 @@ void app_frame(void)
         char buf[64], pb[12];
         td3_pat_label(g_seq.cur_pat, pb);
         buf[0] = 0;
-        u_cat(buf, "TD 3 AM. PATTERN "); u_cat(buf, pb);
-        u_cat(buf, ". "); u_cat(buf, g_cfg.waveform ? "SQUARE" : "SAWTOOTH");
-        u_cat(buf, ". DISTORTION "); u_cat(buf, g_cfg.dist_on ? "ON" : "OFF");
+        td_cat(buf, "TD 3 AM. PATTERN "); td_cat(buf, pb);
+        td_cat(buf, ". "); td_cat(buf, g_cfg.waveform ? "SQUARE" : "SAWTOOTH");
+        td_cat(buf, ". DISTORTION "); td_cat(buf, g_cfg.dist_on ? "ON" : "OFF");
         ann_say(buf, 0, ANN_NOW);
     }
     ann_tick(now);
