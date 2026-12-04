@@ -40,10 +40,12 @@ enum {
 
 /* Top-level UI Screens */
 enum {
-    TD3_VIEW_MAIN = 0,                   /* HOME: Yellow TD-3-AM VCO/VCF + Smiley faceplate */
-    TD3_VIEW_DIST = 1,                   /* FX:   DS-1 Distortion + Tone + Level + Live Scope */
-    TD3_VIEW_SEQ  = 2,                   /* SEQ:  Pitch / Time / 16-Step Editor */
-    TD3_VIEW_GLO  = 3                    /* GLO:  Track / Pattern Group / Sync / MIDI / System */
+    TD3_VIEW_MAIN  = 0,                  /* HOME: Yellow TD-3-AM VCO/VCF + Living Smiley faceplate */
+    TD3_VIEW_DIST  = 1,                  /* FX:   DS-1 Distortion + Tone + Level + Live Scope */
+    TD3_VIEW_SEQ   = 2,                  /* SEQ:  Pitch / Time / 16-Step Editor */
+    TD3_VIEW_GLO   = 3,                  /* GLO:  Track / Pattern Group / Sync / MIDI / System */
+    TD3_VIEW_RAVE  = 4,                  /* SEL+HOME: Giant Living Acid Smiley Visualizer */
+    TD3_VIEW_SIMON = 5                   /* SEL+GLO:  Acid Simon 303 Light-Up Key Memory Game */
 };
 
 /* Randomizer musical scales */

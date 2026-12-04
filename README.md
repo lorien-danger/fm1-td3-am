@@ -23,7 +23,28 @@ A custom **Yellow Acid Behringer TD-3-AM** Analog Bass Line Synthesizer firmware
     2. **Distortion & Scope (`FX`):** Giant `DISTORTION`, `TONE`, `LEVEL` metallic knobs, `OFF / ON` switch, **live post-distortion analog oscilloscope**, and toggleable Acid Circuit Mods.
     3. **Step Sequencer (`SEQ`):** `STEP GRID` / `PITCH WR` / `TIME WR` step inspector, 1-octave keyboard strip, piano-roll pitch timeline, and 16-step buttons.
     4. **Global & Track (`GLO`):** Pattern Group I–IV selector, Track chaining, Length, Triplet, Swing, Clock Sync, MIDI Channel/Out, Random Scale, Bluetooth MIDI, and live CPU load.
-  - **Hardware LED Choreography:** The 16 white silicone keys double as the moving 16-step sequence LED strip!
+  - **Living Acid Smiley & Micro-Interactions:** The iconic Acid Smiley on the faceplate blinks naturally, tracks your fingers across the 27 keys and glances toward whichever knob you twist, opens its mouth dynamically with the live 303 filter envelope, smirks on legato slides, spins hypnotic spiral eyes at extreme resonance, turns into an Acid Demon with glowing red eyes when the DS-1 clips, winks on waveform flips, gets dizzy on `RAND`, beams `^ ^` on `SAVE`, and falls asleep (`z`) if left idle!
+  - **Expressive Silicone Key Aftertouch:** Pressing deeper into held silicone keys opens the 303 VCF cutoff smoothly in real time and stretches the Smiley's grin!
+  - **3-Tier Hardware LED Choreography:** The 16 white keys run a comet-tail 16-step sequence chase, while the 11 black keys double as a live VCF filter/accent VU meter (and a tactile 11-segment gauge while turning knobs), plus sparkle/wave celebrations on `RAND`, `SAVE`, and `DIST`!
+  - **Animated 303 Power-On Wake-Up:** Bouncy Acid Smiley wake-up with a 3-note analog 303 squelch chime, cheeky wink, and 27-key comet LED sweep (press any key to skip, or `SEL + SAVE` to replay anytime).
+
+## Fun Modes & Hidden Easter Eggs
+
+| Combo | What It Does |
+|---|---|
+| `SEL + HOME` | **Acid Rave Mode:** Full-screen giant living Acid Smiley visualizer with pulsing sunburst rings, live scope ribbon, and full live knob/key control! |
+| `SEL + GLO` | **Acid Simon 303:** Playable light-up 8-key acid bassline memory game played through the real analog VCO/VCF engine — press `SAVE` inside the game to copy your winning acid melody straight into your current sequencer pattern! |
+| Hold `SEL + PLAY` *(playing)* | **Acid Drop Riser:** Smoothly ramps VCF cutoff & resonance upward with a 27-key accelerating LED sweep; release to slam straight into an accented acid drop! |
+| Tap `HOME` 5× quickly | **1988 Acid Rave Shades (`B-)`):** Toggles cool retro sunglasses on the Acid Smiley with animated specular glints on every accent hit! |
+| `SEL + SAVE` | Replay the animated TD-3-AM Acid Wake-Up boot splash! |
+| Crank Cutoff + Reso + Dist | **303 Meltdown:** Fiery red rim aura, laser Demon eyes, bass rumble, and flying acid sparks! |
+
+<p align="center">
+  <img src="docs/img/screen-main.png" width="180" alt="Main TD-3-AM Faceplate" />
+  <img src="docs/img/screen-rave.png" width="180" alt="Acid Rave Mode" />
+  <img src="docs/img/screen-rave-shades.png" width="180" alt="1988 Acid Shades Easter Egg" />
+  <img src="docs/img/screen-simon.png" width="180" alt="Acid Simon 303 Light-Up Game" />
+</p>
 
 ## FM-1 Controls Map
 

@@ -13,3 +13,4 @@
 - **Accent & Slide:** True 60 ms RC exponential slide, Q25 accent decay snap, and C13 capacitor buildup across consecutive accents
 - **Onboard DS-1 Distortion:** 2× oversampled asymmetric silicon diode clipper, 2-pole passive LP/HP mid-scoop Tone stack, Level, and live oscilloscope
 - **16-Step Sequencer:** 64 patterns across Groups I–IV (16 factory acid lines included), 7 tracks, Step Grid, classic Pitch & Time write modes, RAND acid generator, and USB/TRS/BLE MIDI
+- **Living Acid Smiley & Easter Eggs:** Sound-reactive Smiley that tracks your knobs & fingers, expressive key aftertouch, 3-tier LED choreography (white-key comet chase + black-key VCF VU meter), **Acid Rave Mode** (`SEL+HOME`), **Acid Simon 303** playable light-up key game (`SEL+GLO`), live **Acid Drop** riser (`SEL+PLAY`), and **1988 Acid Shades** (5× rapid `HOME` tap)

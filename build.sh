@@ -71,8 +71,11 @@ case "$cmd" in
     echo "=== ALL TD-3-AM VERIFICATION SUITES PASSED ==="
     ;;
   flash)
-    [ -f "$APP/build/td3am.fwsc" ] || python3 "$BUILD" "$APP"
-    python3 "$BASE/bsp/tools/fm1_install.py" "$APP/build/td3am.fwsc"
+    pkg="${2:-$APP/build/td3am.fwsc}"
+    if [ "$pkg" = "$APP/build/td3am.fwsc" ] && [ ! -f "$pkg" ]; then
+      python3 "$BUILD" "$APP"
+    fi
+    python3 "$BASE/tools/fm1_install.py" "$pkg"
     ;;
   -h|--help|help)
     usage

@@ -51,6 +51,10 @@ typedef struct {
     float    sm_dist_level;
     float    sm_master;
     float    sm_dist_mix;                /* Smooth clickless bypass when flipping DIST switch */
+    float    aftertouch_target;          /* Live key pressure 0..1 -> expressive VCF cutoff open */
+    float    sm_aftertouch;
+    float    riser_target;               /* Live Acid Drop macro (SEL+PLAY) 0..1 -> tension build */
+    float    sm_riser;
 
     /* Live oscilloscope trigger & capture */
     uint32_t scope_pos;

@@ -105,3 +105,78 @@ expect note 36
 midi USB 80 24 00
 wait 60
 expect note -1
+
+# 8. Test Micro-Interactions & Easter Eggs!
+# 8a. 5x rapid HOME taps -> 1988 Acid Rave Sunglasses (B-) Easter egg!
+tap HOME
+wait 60
+tap HOME
+wait 60
+tap HOME
+wait 60
+tap HOME
+wait 60
+tap HOME
+wait 80
+expect shades 1
+
+# 8b. SEL + HOME -> Full-Screen Giant Living Acid Smiley RAVE MODE (with Shades + Playing!)
+tap PLAY
+expect playing 1
+press SEL
+wait 30
+tap HOME
+release SEL
+wait 160
+expect view 4
+shot screen-rave-shades.png
+
+# Toggle shades off to capture pure Giant Living Acid Smiley in Rave Mode too
+tap HOME
+wait 60
+tap HOME
+wait 60
+tap HOME
+wait 60
+tap HOME
+wait 60
+tap HOME
+wait 60
+expect shades 0
+press SEL
+wait 30
+tap HOME
+release SEL
+wait 180
+expect view 4
+shot screen-rave.png
+
+# 8c. SEL + GLO -> Playable ACID SIMON 303 Light-Up Memory Game!
+press SEL
+wait 30
+tap GLO
+release SEL
+wait 600
+expect view 5
+expect playing 0
+expect simon_len 3
+shot screen-simon.png
+# Wait for 3-note WATCH sequence to finish -> YOUR TURN (simon_state == 1)!
+wait 1400
+expect simon_state 1
+# Save Simon melody into pattern & return HOME!
+tap SAVE
+wait 80
+tap HOME
+expect view 0
+
+# 8d. SEL + SAVE -> Animated Boot Wake-Up Splash replay!
+press SEL
+wait 30
+tap SAVE
+release SEL
+wait 900
+shot screen-boot.png
+tap HOME
+wait 80
+expect view 0

@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Behringer TD-3-AM (Yellow Acid Edition) Authentic 240x240 UI Renderer.
+ * Features the living sound-reactive Acid Smiley, full-screen Rave Visualizer,
+ * animated boot wake-up, and playable Acid Simon 303 light-up memory game.
  * Included by app.c after fm1-base's gfx.c (cv_begin, cv_rect, cv_line, cv_pset, cv_text, FONT_*). */
 #include "td3_ui.h"
 
@@ -76,6 +78,7 @@ static void td_fill_circle(int32_t cx, int32_t cy, int32_t r, uint16_t c)
 {
     int32_t dy;
     int32_t r2 = r * r;
+    if (r <= 0) return;
     for (dy = -r; dy <= r; dy++) {
         int32_t dx = 0;
         while ((dx + 1) * (dx + 1) + dy * dy <= r2)
@@ -89,22 +92,55 @@ static void td_ring(int32_t cx, int32_t cy, int32_t r_out, int32_t r_in, uint16_
 {
     int32_t dx, dy;
     int32_t ro2 = r_out * r_out;
-    int32_t ri2 = r_in * r_in;
+    int32_t ri2 = r_in > 0 ? r_in * r_in : 0;
+    if (r_out <= 0) return;
     for (dy = -r_out; dy <= r_out; dy++) {
+        int32_t py = cy + dy;
+        if (py < 0 || py >= 120) continue; /* Band-aware fast clip! */
         for (dx = -r_out; dx <= r_out; dx++) {
             int32_t d2 = dx * dx + dy * dy;
             if (d2 <= ro2 && d2 >= ri2)
-                cv_pset(cx + dx, cy + dy, c);
+                cv_pset(cx + dx, py, c);
         }
     }
 }
 
-/* Thick line (2px crisp pointer / smile stroke) */
+/* Thick line (2px or 3px crisp pointer / smile stroke) */
 static void td_thick_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
 {
     cv_line(x0, y0, x1, y1, c);
     cv_line(x0 + 1, y0, x1 + 1, y1, c);
     cv_line(x0, y0 + 1, x1, y1 + 1, c);
+}
+
+static void td_bold_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t w, uint16_t c)
+{
+    if (w <= 2) {
+        td_thick_line(x0, y0, x1, y1, c);
+        return;
+    }
+    int32_t o;
+    for (o = -1; o <= 1; o++) {
+        cv_line(x0 + o, y0, x1 + o, y1, c);
+        cv_line(x0, y0 + o, x1, y1 + o, c);
+    }
+}
+
+/* Filled rounded vertical capsule (for iconic Acid Smiley eyes!) */
+static void td_capsule(int32_t cx, int32_t cy, int32_t w, int32_t h, uint16_t c)
+{
+    if (w < 2) w = 2;
+    if (h < 3) h = 3;
+    int32_t x0 = cx - w / 2;
+    int32_t y0 = cy - h / 2;
+    if (w >= 6 && h >= 8) {
+        cv_rect(x0 + 2, y0,     w - 4, h,     c);
+        cv_rect(x0 + 1, y0 + 1, w - 2, h - 2, c);
+        cv_rect(x0,     y0 + 2, w,     h - 4, c);
+    } else {
+        cv_rect(x0,     y0 + 1, w,     h - 2, c);
+        cv_rect(x0 + 1, y0,     w - 2, h,     c);
+    }
 }
 
 /* Centered text inside [x, x+w) */
@@ -139,25 +175,24 @@ static void td_led(int32_t cx, int32_t cy, int32_t r, int on, uint16_t on_col)
 }
 
 /* ================= Iconic Behringer TD-3 Geometric Logo ================= */
-/* Draws bold angular "TD-3" vector badge just like top-left of Behringer TD-3-AM faceplate! */
 static void td_draw_logo(int32_t x, int32_t y, int32_t sc)
 {
-    /* 'T' (width 11*sc, height 10*sc) */
+    /* 'T' */
     cv_rect(x, y, 11 * sc, 2 * sc, C_TD_INK);
     cv_rect(x + 4 * sc, y + 2 * sc, 3 * sc, 8 * sc, C_TD_INK);
 
-    /* 'D' (chamfered right corners, Behringer style) */
+    /* 'D' */
     int32_t dx = x + 13 * sc;
     cv_rect(dx, y, 9 * sc, 2 * sc, C_TD_INK);
     cv_rect(dx, y + 8 * sc, 9 * sc, 2 * sc, C_TD_INK);
     cv_rect(dx, y, 3 * sc, 10 * sc, C_TD_INK);
     cv_rect(dx + 8 * sc, y + 2 * sc, 3 * sc, 6 * sc, C_TD_INK);
 
-    /* '-' dash */
+    /* '-' */
     int32_t mx = dx + 13 * sc;
     cv_rect(mx, y + 4 * sc, 5 * sc, 2 * sc, C_TD_INK);
 
-    /* '3' (bold square-cornered 303-heritage numeral) */
+    /* '3' */
     int32_t tx = mx + 7 * sc;
     cv_rect(tx, y, 10 * sc, 2 * sc, C_TD_INK);
     cv_rect(tx + 2 * sc, y + 4 * sc, 8 * sc, 2 * sc, C_TD_INK);
@@ -165,71 +200,328 @@ static void td_draw_logo(int32_t x, int32_t y, int32_t sc)
     cv_rect(tx + 8 * sc, y + 1 * sc, 3 * sc, 8 * sc, C_TD_INK);
 }
 
-/* ================= Iconic Acid Smiley Face (Behringer TD-3-AM Centerpiece!) ================= */
-/* Drawn in crisp black ink right on the Acid Yellow panel, matching the TD-3-AM photo!
- * pulse: 0 = normal, 1 = accent/distortion energized eyes/grin gleam! */
-static void td_draw_smiley(int32_t cx, int32_t cy, int32_t r, int pulse)
+/* Precomputed 16-angle unit circle (sin, cos * 256) for radial sunbursts, hypno eyes & sparks! */
+static const int16_t SIN16[16] = {
+       0,   98,  181,  237,  256,  237,  181,   98,
+       0,  -98, -181, -237, -256, -237, -181,  -98
+};
+static const int16_t COS16[16] = {
+     256,  237,  181,   98,    0,  -98, -181, -237,
+    -256, -237, -181,  -98,    0,   98,  181,  237
+};
+
+/* ================= LIVING, SOUND-REACTIVE ACID SMILEY ENGINE ================= */
+/* Renders the iconic Behringer TD-3-AM Acid Smiley at ANY scale (r = 16..76) and safely clips
+ * across 240x120 canvas bands! Reacts organically to gaze, blinking, sleepiness, accents,
+ * live VCF filter envelope, legato slides, high resonance, DS-1 distortion, aftertouch,
+ * Acid Drop riser, and the hidden 1988 Acid Rave Sunglasses Easter egg! */
+static void td_draw_smiley_live(int32_t cx, int32_t cy, int32_t r,
+                                const td3_ui_t *u, const td3_settings_t *cfg,
+                                const td3_seq_t *seq, const td3_meter_t *meter,
+                                uint32_t now_ms, int fill_bg, int allow_sparks)
 {
     int32_t dx, dy;
-    /* Outer bold black ring (thickness scaled with r) */
-    int32_t thick = r >= 26 ? 3 : 2;
-    td_ring(cx, cy, r, r - thick, C_TD_INK);
+    int32_t thick = r >= 55 ? 5 : (r >= 26 ? 3 : 2);
+    uint8_t expr = (u && now_ms < u->expr_until) ? u->expr_override : TD3_EXPR_AUTO;
+    int blinking = (u && now_ms < u->blink_until && expr == TD3_EXPR_AUTO);
+    int playing  = (seq && seq->playing);
+    int dist_on  = (cfg && cfg->dist_on);
+    int clip     = (meter && meter->clip_flash);
+    int accent   = (meter && meter->accent_active && meter->vca_level > 0.12f);
+    int sliding  = (meter && meter->slide_active && meter->gate_active);
+    int meltdown = (cfg && dist_on && cfg->cutoff >= 940u && cfg->resonance >= 940u &&
+                    (playing || (meter && meter->gate_active)));
+    int demon    = (dist_on && (clip || (cfg && cfg->dist_drive >= 800u && meter && meter->vca_level > 0.25f) || meltdown));
+    int hypno    = (cfg && cfg->resonance >= 860u && (playing || (meter && meter->gate_active)) && !demon);
+    int sleepy   = (u && !playing && !(meter && meter->gate_active) && expr == TD3_EXPR_AUTO &&
+                    now_ms > u->last_input_ms + 25000u && u->view != TD3_VIEW_SIMON);
+    int shades   = (u && u->shades_on);
+    int riser    = (u && u->riser_active);
 
-    /* Two classic bold vertical oval eyes (matching Behringer TD-3-AM Acid Smiley!) */
-    int32_t ex = r * 30 / 100;
-    int32_t ey = cy - r * 22 / 100;
-    int32_t ew = r >= 26 ? 5 : 3;
-    int32_t eh = r * 34 / 100;
-    if (eh < 5) eh = 5;
-    /* Rounded vertical capsules for left & right eyes */
-    cv_rect(cx - ex - ew / 2, ey - eh / 2 + 1, ew, eh - 2, C_TD_INK);
-    cv_rect(cx - ex - ew / 2 + 1, ey - eh / 2, ew - 2, eh, C_TD_INK);
-    cv_rect(cx + ex - ew / 2, ey - eh / 2 + 1, ew, eh - 2, C_TD_INK);
-    cv_rect(cx + ex - ew / 2 + 1, ey - eh / 2, ew - 2, eh, C_TD_INK);
-    /* Subtle glint pixel in eyes when accent/distortion hits! */
-    if (pulse && r >= 16) {
-        cv_pset(cx - ex, ey - eh / 2 + 1, C_TD_BG);
-        cv_pset(cx + ex, ey - eh / 2 + 1, C_TD_BG);
-    }
+    /* Organic micro-motion: beat bob + distortion bass rumble! */
+    if (seq && seq->beat_led > 2u && r >= 18)
+        cy -= (r >= 50 ? 2 : 1);
+    if (demon && clip)
+        cx += ((now_ms >> 4) & 1u) ? 1 : -1;
 
-    /* Classic wide Acid House curved smile arc + bold upturned corner cheek ticks! */
-    int32_t mr = r * 62 / 100;           /* Smile arc radius */
-    int32_t m_thick = r >= 26 ? 3 : 2;
-    int32_t mr_out2 = mr * mr;
-    int32_t mr_in2 = (mr - m_thick) * (mr - m_thick);
-    int32_t y_min = r * 6 / 100;         /* Start smile slightly below horizontal midline */
-    for (dy = y_min; dy <= mr; dy++) {
-        for (dx = -mr; dx <= mr; dx++) {
-            int32_t d2 = dx * dx + dy * dy;
-            if (d2 <= mr_out2 && d2 >= mr_in2)
-                cv_pset(cx + dx, cy + dy, C_TD_INK);
+    /* Radial comic Acid Sparks around perimeter on hard hits / drops / meltdown! */
+    if (allow_sparks && u && (now_ms < u->spark_until || meltdown || (accent && r >= 48))) {
+        uint16_t scol = (demon || meltdown) ? C_TD_LED_ON : C_TD_INK;
+        int32_t r0 = r + 2;
+        int32_t r1 = r + (r >= 50 ? 11 : 4);
+        uint32_t phase = ((now_ms / 90u) & 1u);
+        for (int s = 0; s < 8; s++) {
+            uint32_t ai = (uint32_t)((s * 2 + (int)phase) & 15);
+            int32_t sx0 = cx + (SIN16[ai] * r0) / 256;
+            int32_t sy0 = cy - (COS16[ai] * r0) / 256;
+            int32_t sx1 = cx + (SIN16[ai] * r1) / 256;
+            int32_t sy1 = cy - (COS16[ai] * r1) / 256;
+            if (r >= 50)
+                td_thick_line(sx0, sy0, sx1, sy1, scol);
+            else
+                cv_line(sx0, sy0, sx1, sy1, scol);
         }
     }
-    /* Cheek dimple corner strokes at left & right tips of smile (signature TD-3 smiley!) */
-    int32_t tip_x = (mr * 92) / 100;
-    int32_t tip_y = cy + y_min;
-    int32_t tick = r >= 26 ? 5 : 3;
-    td_thick_line(cx - tip_x - tick, tip_y + tick / 2, cx - tip_x + tick / 2, tip_y - tick / 2, C_TD_INK);
-    td_thick_line(cx + tip_x + tick, tip_y + tick / 2, cx + tip_x - tick / 2, tip_y - tick / 2, C_TD_INK);
+
+    /* Optional solid Acid Yellow face fill (keeps background sunburst clean in Rave mode!) */
+    if (fill_bg) {
+        uint16_t face_c = meltdown ? C_TD_BG_HI : C_TD_BG;
+        td_fill_circle(cx, cy, r - 1, face_c);
+    }
+
+    /* Outer iconic bold black Smiley ring (glows hot red edge during Meltdown!) */
+    if (meltdown)
+        td_ring(cx, cy, r + 1, r, C_TD_LED_ON);
+    td_ring(cx, cy, r, r - thick, C_TD_INK);
+
+    /* Compute eye anchors + smooth gaze tracking toward touched knobs & played keys! */
+    int32_t ex = r * 30 / 100;
+    int32_t ey = cy - r * 21 / 100;
+    int32_t gx = u ? ((int32_t)u->eye_x * (r * 13 / 100)) / 100 : 0;
+    int32_t gy = u ? ((int32_t)u->eye_y * (r * 10 / 100)) / 100 : 0;
+    int32_t lx = cx - ex + gx;
+    int32_t rx = cx + ex + gx;
+    int32_t ecy = ey + gy;
+
+    int32_t ew = r >= 55 ? 12 : (r >= 26 ? 5 : 3);
+    int32_t eh = r * 34 / 100;
+    if (eh < 5) eh = 5;
+    /* Widen eyes slightly under finger aftertouch pressure or accent! */
+    if (u && u->aftertouch > 25u)
+        ew += (r >= 50 ? 3 : 1);
+
+    /* ---- EYES ---- */
+    if (shades) {
+        /* Easter Egg: Iconic 1988 Acid Rave Sunglasses (B-) with animated accent glint! */
+        int32_t lw = r * 44 / 100;
+        int32_t lh = r * 32 / 100;
+        if (lh < 6) lh = 6;
+        int32_t bridge = r * 10 / 100;
+        if (bridge < 2) bridge = 2;
+        int32_t sy = ecy - lh / 2;
+        int32_t l0 = cx + gx - bridge / 2 - lw;
+        int32_t r0 = cx + gx + bridge / 2;
+
+        /* Top brow bar & temples */
+        cv_rect(l0 - 2, sy, lw * 2 + bridge + 4, thick, C_TD_INK);
+        /* Left & right chunky lenses (slightly tapered bottom corners) */
+        cv_rect(l0,     sy, lw, lh - 1, C_TD_INK);
+        cv_rect(l0 + 1, sy + lh - 1, lw - 2, 1, C_TD_INK);
+        cv_rect(r0,     sy, lw, lh - 1, C_TD_INK);
+        cv_rect(r0 + 1, sy + lh - 1, lw - 2, 1, C_TD_INK);
+
+        /* Crisp diagonal specular glint across both lenses (flashes & sweeps on beat/accent!) */
+        int32_t gshift = (accent || (seq && seq->beat_led > 3u)) ? (lw / 4) : 0;
+        uint16_t glint_c = (accent || demon) ? C_WHITE : C_TD_BG_HI;
+        int32_t gl = lh - 3;
+        if (gl < 3) gl = 3;
+        cv_line(l0 + 2 + gshift, sy + gl, l0 + 2 + gshift + gl / 2, sy + 2, glint_c);
+        cv_line(r0 + 2 + gshift, sy + gl, r0 + 2 + gshift + gl / 2, sy + 2, glint_c);
+        if (r >= 45) {
+            cv_line(l0 + 5 + gshift, sy + gl, l0 + 5 + gshift + gl / 2, sy + 2, glint_c);
+            cv_line(r0 + 5 + gshift, sy + gl, r0 + 5 + gshift + gl / 2, sy + 2, glint_c);
+        }
+    } else if (expr == TD3_EXPR_HAPPY) {
+        /* Joyful ^  ^ arched smile eyes (SAVE / Simon WIN!) */
+        int32_t aw = r * 18 / 100;
+        int32_t ah = r * 13 / 100;
+        if (aw < 3) aw = 3;
+        if (ah < 3) ah = 3;
+        td_bold_line(lx - aw, ecy + ah / 2, lx,      ecy - ah,     thick, C_TD_INK);
+        td_bold_line(lx,      ecy - ah,     lx + aw, ecy + ah / 2, thick, C_TD_INK);
+        td_bold_line(rx - aw, ecy + ah / 2, rx,      ecy - ah,     thick, C_TD_INK);
+        td_bold_line(rx,      ecy - ah,     rx + aw, ecy + ah / 2, thick, C_TD_INK);
+    } else if (expr == TD3_EXPR_DIZZY) {
+        /* Dizzy X  X eyes (RAND acid shuffle / Simon FAIL!) */
+        int32_t xr = r * 16 / 100;
+        if (xr < 3) xr = 3;
+        td_bold_line(lx - xr, ecy - xr, lx + xr, ecy + xr, thick, C_TD_INK);
+        td_bold_line(lx - xr, ecy + xr, lx + xr, ecy - xr, thick, C_TD_INK);
+        td_bold_line(rx - xr, ecy - xr, rx + xr, ecy + xr, thick, C_TD_INK);
+        td_bold_line(rx - xr, ecy + xr, rx + xr, ecy - xr, thick, C_TD_INK);
+    } else if (expr == TD3_EXPR_WINK) {
+        /* Cheeky Wink: Left eye '>', Right eye bright oval! */
+        int32_t ww = r * 18 / 100;
+        int32_t wh = r * 12 / 100;
+        if (ww < 3) ww = 3;
+        if (wh < 2) wh = 2;
+        td_bold_line(lx - ww, ecy - wh, lx + ww, ecy,      thick, C_TD_INK);
+        td_bold_line(lx + ww, ecy,      lx - ww, ecy + wh, thick, C_TD_INK);
+        td_capsule(rx, ecy, ew, eh, C_TD_INK);
+        if (r >= 18)
+            cv_rect(rx - 1, ecy - eh / 2 + 2, r >= 50 ? 3 : 2, r >= 50 ? 3 : 2, C_TD_BG_HI);
+    } else if (expr == TD3_EXPR_SHOCK || riser) {
+        /* Wide-eyed Shock / Acid Drop charge-up! */
+        int32_t er = r * 17 / 100;
+        if (er < 4) er = 4;
+        td_ring(lx, ecy, er, er - (r >= 50 ? 3 : 2), C_TD_INK);
+        td_ring(rx, ecy, er, er - (r >= 50 ? 3 : 2), C_TD_INK);
+        int32_t pr = r >= 50 ? 3 : 1;
+        uint16_t pc = riser ? C_TD_LED_ON : C_TD_INK;
+        td_fill_circle(lx, ecy, pr, pc);
+        td_fill_circle(rx, ecy, pr, pc);
+    } else if (blinking) {
+        /* Natural smooth blink */
+        int32_t bw = r * 18 / 100;
+        if (bw < 3) bw = 3;
+        cv_rect(lx - bw, ecy, bw * 2 + 1, thick > 2 ? 3 : 2, C_TD_INK);
+        cv_rect(rx - bw, ecy, bw * 2 + 1, thick > 2 ? 3 : 2, C_TD_INK);
+    } else if (hypno) {
+        /* Hypnotic spinning 303 self-oscillation eyes! */
+        int32_t er = r * 17 / 100;
+        if (er < 4) er = 4;
+        td_ring(lx, ecy, er, er - (r >= 50 ? 3 : 2), C_TD_INK);
+        td_ring(rx, ecy, er, er - (r >= 50 ? 3 : 2), C_TD_INK);
+        uint32_t a1 = (now_ms / 45u) & 15u;
+        uint32_t a2 = (16u - a1) & 15u;
+        int32_t orad = er - (r >= 50 ? 5 : 2);
+        if (orad < 1) orad = 1;
+        int32_t pr = r >= 50 ? 4 : 2;
+        td_fill_circle(lx + (SIN16[a1] * orad) / 256, ecy - (COS16[a1] * orad) / 256, pr, C_TD_INK);
+        td_fill_circle(rx + (SIN16[a2] * orad) / 256, ecy - (COS16[a2] * orad) / 256, pr, C_TD_INK);
+    } else if (sleepy) {
+        /* Relaxed half-lidded sleepy chill eyes + floating "z" */
+        int32_t sw = r * 18 / 100;
+        if (sw < 3) sw = 3;
+        td_capsule(lx, ecy + 1, ew, eh / 2, C_TD_INK);
+        td_capsule(rx, ecy + 1, ew, eh / 2, C_TD_INK);
+        cv_rect(lx - sw, ecy - 1, sw * 2 + 1, 2, C_TD_INK);
+        cv_rect(rx - sw, ecy - 1, sw * 2 + 1, 2, C_TD_INK);
+        /* Tiny animated floating 'z' top-right */
+        int32_t zoff = (int32_t)((now_ms / 400u) & 3u);
+        int32_t zx = cx + r - 3;
+        int32_t zy = cy - r + 2 - zoff;
+        td_hline(zx, zy, 5, C_TD_INK);
+        cv_line(zx + 4, zy, zx, zy + 4, C_TD_INK);
+        td_hline(zx, zy + 4, 5, C_TD_INK);
+    } else {
+        /* Classic authentic Behringer TD-3-AM vertical oval eyes! */
+        int32_t cur_eh = sliding ? (eh * 72 / 100) : eh;
+        td_capsule(lx, ecy, ew, cur_eh, C_TD_INK);
+        td_capsule(rx, ecy, ew, cur_eh, C_TD_INK);
+
+        /* Fiery eyebrows + glowing scarlet cores in DS-1 Acid Demon mode! */
+        if (demon) {
+            int32_t bw = r * 22 / 100;
+            int32_t by = ecy - cur_eh / 2 - (r >= 50 ? 5 : 2);
+            td_bold_line(lx - bw / 2, by - (r >= 50 ? 4 : 2), lx + bw, by + (r >= 50 ? 4 : 2), thick, C_TD_INK);
+            td_bold_line(rx + bw / 2, by - (r >= 50 ? 4 : 2), rx - bw, by + (r >= 50 ? 4 : 2), thick, C_TD_INK);
+            int32_t pr = r >= 50 ? 3 : 1;
+            td_fill_circle(lx, ecy, pr, C_TD_LED_ON);
+            td_fill_circle(rx, ecy, pr, C_TD_LED_ON);
+        } else if (accent || (meter && meter->env_level > 0.55f)) {
+            /* Bright sparkling acid glint in eyes! */
+            int32_t gs = r >= 50 ? 3 : 1;
+            cv_rect(lx - gs / 2, ecy - cur_eh / 2 + (r >= 50 ? 4 : 1), gs, gs, C_TD_BG_HI);
+            cv_rect(rx - gs / 2, ecy - cur_eh / 2 + (r >= 50 ? 4 : 1), gs, gs, C_TD_BG_HI);
+        }
+    }
+
+    /* ---- SOUND-REACTIVE MOUTH ---- */
+    int32_t open_amt = 0;
+    if (meter && meter->gate_active) {
+        open_amt = (int32_t)(meter->env_level * 62.0f) + (accent ? 28 : 0);
+        if (u) open_amt += ((int32_t)u->aftertouch * 36) / 127;
+    }
+    if (riser) open_amt = 45 + (int32_t)u->riser_pct / 2;
+    if (expr == TD3_EXPR_SHOCK) open_amt = 95;
+    if (open_amt > 100) open_amt = 100;
+
+    int32_t mr = r * 62 / 100;
+    int32_t m_thick = r >= 55 ? 5 : (r >= 26 ? 3 : 2);
+    int32_t y_min = r * 6 / 100;
+
+    if (expr == TD3_EXPR_DIZZY) {
+        /* Wavy shocked squiggle mouth (~^~) */
+        int32_t mw = r * 42 / 100;
+        int32_t my = cy + r * 30 / 100;
+        int32_t amp = r >= 50 ? 6 : 3;
+        td_bold_line(cx - mw,     my,       cx - mw / 2, my - amp, m_thick, C_TD_INK);
+        td_bold_line(cx - mw / 2, my - amp, cx,          my + amp, m_thick, C_TD_INK);
+        td_bold_line(cx,          my + amp, cx + mw / 2, my - amp, m_thick, C_TD_INK);
+        td_bold_line(cx + mw / 2, my - amp, cx + mw,     my,       m_thick, C_TD_INK);
+    } else if (expr == TD3_EXPR_SHOCK || (riser && open_amt >= 60)) {
+        /* Open surprised Acid "O" mouth! */
+        int32_t orx = r * 24 / 100;
+        int32_t ory = r * (22 + open_amt / 8) / 100;
+        int32_t my = cy + r * 34 / 100;
+        td_capsule(cx, my, orx * 2, ory * 2, C_TD_INK);
+        if (orx >= 4 && ory >= 5)
+            td_capsule(cx, my + 1, orx * 2 - m_thick * 2, ory * 2 - m_thick * 2,
+                       demon ? C_TD_LED_ON : C_TD_ACC_ORG);
+    } else if (sliding && expr == TD3_EXPR_AUTO && !demon) {
+        /* Playful tilted acid slide smirk! */
+        int32_t mw = r * 46 / 100;
+        int32_t my = cy + r * 32 / 100;
+        int32_t tilt = r * 14 / 100;
+        td_bold_line(cx - mw,     my + tilt / 2, cx,          my + tilt / 3, m_thick, C_TD_INK);
+        td_bold_line(cx,          my + tilt / 3, cx + mw,     my - tilt,     m_thick, C_TD_INK);
+        /* Cheek tick on the raised right corner */
+        int32_t tick = r >= 50 ? 7 : 3;
+        td_bold_line(cx + mw + tick, my - tilt + tick / 2, cx + mw - tick / 2, my - tilt - tick / 2,
+                     m_thick, C_TD_INK);
+    } else if (open_amt >= 45 && r >= 18) {
+        /* Dynamic Open Singing Acid Grin! Mouth opens wider as the 303 filter sweeps! */
+        int32_t mr_out2 = mr * mr;
+        int32_t top_y = y_min + ((mr - y_min) * (100 - open_amt)) / 180;
+        if (top_y < y_min + 1) top_y = y_min + 1;
+        /* Solid black singing smile pocket */
+        for (dy = top_y; dy <= mr; dy++) {
+            int32_t py = cy + dy;
+            if (py < 0 || py >= 120) continue;
+            int32_t span = 0;
+            while ((span + 1) * (span + 1) + dy * dy <= mr_out2)
+                span++;
+            if (span > 0)
+                cv_rect(cx - span, py, span * 2 + 1, 1, C_TD_INK);
+        }
+        /* Inner vibrant acid tongue arc on big filter squelch / accents! */
+        if (r >= 20 && open_amt >= 58) {
+            int32_t tr = (mr * 52) / 100;
+            int32_t ty = cy + mr - (tr / 2) - 1;
+            int32_t tr2 = tr * tr;
+            uint16_t tcol = demon ? C_TD_LED_ON : C_TD_ACC_ORG;
+            for (dy = -tr / 2; dy <= tr / 3; dy++) {
+                int32_t py = ty + dy;
+                if (py < 0 || py >= 120) continue;
+                for (dx = -tr; dx <= tr; dx++) {
+                    if (dx * dx + dy * dy <= tr2 &&
+                        dx * dx + (py - cy) * (py - cy) <= (mr - m_thick) * (mr - m_thick))
+                        cv_pset(cx + dx, py, tcol);
+                }
+            }
+        }
+        /* Bold cheek dimples */
+        int32_t tip_x = (mr * 92) / 100;
+        int32_t tip_y = cy + top_y;
+        int32_t tick = r >= 55 ? 9 : (r >= 26 ? 5 : 3);
+        td_bold_line(cx - tip_x - tick, tip_y + tick / 2, cx - tip_x + tick / 2, tip_y - tick / 2, m_thick, C_TD_INK);
+        td_bold_line(cx + tip_x + tick, tip_y + tick / 2, cx + tip_x - tick / 2, tip_y - tick / 2, m_thick, C_TD_INK);
+    } else {
+        /* Iconic Classic Behringer TD-3-AM Acid House Arc Smile + Cheek Dimples! */
+        int32_t mr_out2 = mr * mr;
+        int32_t mr_in2  = (mr - m_thick) * (mr - m_thick);
+        for (dy = y_min; dy <= mr; dy++) {
+            int32_t py = cy + dy;
+            if (py < 0 || py >= 120) continue;
+            for (dx = -mr; dx <= mr; dx++) {
+                int32_t d2 = dx * dx + dy * dy;
+                if (d2 <= mr_out2 && d2 >= mr_in2)
+                    cv_pset(cx + dx, py, C_TD_INK);
+            }
+        }
+        /* Cheek dimple corner strokes */
+        int32_t tip_x = (mr * 92) / 100;
+        int32_t tip_y = cy + y_min;
+        int32_t tick = r >= 55 ? 9 : (r >= 26 ? 5 : 3);
+        td_bold_line(cx - tip_x - tick, tip_y + tick / 2, cx - tip_x + tick / 2, tip_y - tick / 2, m_thick, C_TD_INK);
+        td_bold_line(cx + tip_x + tick, tip_y + tick / 2, cx + tip_x - tick / 2, tip_y - tick / 2, m_thick, C_TD_INK);
+    }
 }
 
 /* ================= Authentic Brushed-Silver Behringer TD-3 Rotary Knob ================= */
-/* Precomputed unit circle (sin, cos * 256) for 11 radial dial ticks (-135 deg .. +135 deg)
- * and smooth 32-step pointer angles so knob rendering uses zero floats! */
-static const int16_t DIAL_SIN[33] = {
-    -181, -199, -215, -229, -240, -248, -254, -256,
-    -255, -251, -244, -234, -222, -207, -190, -170,
-    -149, -126, -101,  -75,  -48,  -20,    8,   36,
-      64,   91,  117,  141,  163,  183,  201,  217, 181
-};
-/* Actually let's use exact 270-deg sweep lookup table: angle from -135 deg (7:30) clockwise to +135 deg (4:30)!
- * Screen coords: x = cx + r * sin(a), y = cy - r * cos(a).
- * a = -135 deg: sin = -0.707 (-181), cos = -0.707 (-181) => (-x, +y) = bottom-left!
- * a =    0 deg: sin =  0.000 (   0), cos = +1.000 (+256) => ( 0, -y) = straight up (12 o'clock)!
- * a = +135 deg: sin = +0.707 (+181), cos = -0.707 (-181) => (+x, +y) = bottom-right! */
 static void knob_sincos(int32_t val_0_1000, int32_t *sx_256, int32_t *cy_256)
 {
-    /* Exact 25-point LUT from -135 deg to +135 deg (11.25 deg/step), linearly interpolated! */
     static const int16_t SIN25[25] = {
         -181, -213, -237, -251, -256, -251, -237, -213,
         -181, -142,  -98,  -50,    0,   50,   98,  142,
@@ -252,7 +544,6 @@ static void knob_sincos(int32_t val_0_1000, int32_t *sx_256, int32_t *cy_256)
         *sx_256 = SIN25[idx] + ((SIN25[idx + 1] - SIN25[idx]) * frac) / 1000;
         *cy_256 = COS25[idx] + ((COS25[idx + 1] - COS25[idx]) * frac) / 1000;
     }
-    (void)DIAL_SIN;
 }
 
 static void td_draw_knob(int32_t cx, int32_t cy, int32_t r, int32_t val_0_1000,
@@ -260,7 +551,7 @@ static void td_draw_knob(int32_t cx, int32_t cy, int32_t r, int32_t val_0_1000,
 {
     int32_t t, sx, cs;
 
-    /* 1. Radial black tick marks around the 270-degree dial (just like Behringer TD-3!) */
+    /* 1. Radial black tick marks around the 270-degree dial */
     for (t = 0; t <= 10; t++) {
         knob_sincos(t * 100, &sx, &cs);
         int32_t r0 = r + 2;
@@ -272,7 +563,7 @@ static void td_draw_knob(int32_t cx, int32_t cy, int32_t r, int32_t val_0_1000,
         cv_line(x0, y0, x1, y1, C_TD_INK);
     }
 
-    /* 2. Active turn halo (crisp red/white ring when user just tweaked this knob) */
+    /* 2. Active turn halo */
     if (active)
         td_ring(cx, cy, r + 2, r + 1, C_TD_LED_ON);
 
@@ -280,15 +571,14 @@ static void td_draw_knob(int32_t cx, int32_t cy, int32_t r, int32_t val_0_1000,
     td_fill_circle(cx + 1, cy + 1, r, C_TD_BG_DARK);
     td_fill_circle(cx, cy, r, C_TD_SILV_DK);
 
-    /* 4. Brushed metallic aluminum cap with 3D top-left bevel & bottom-right shadow */
+    /* 4. Brushed metallic aluminum cap */
     int32_t cap = r - 3;
     if (cap < 5) cap = 5;
     td_fill_circle(cx, cy, cap, C_TD_SILV_MID);
     td_fill_circle(cx, cy, cap - 1, C_TD_SILV);
-    /* Top-left specular aluminum rim */
     td_ring(cx - 1, cy - 1, cap - 2, cap - 3, C_TD_SILV_HI);
 
-    /* 5. Crisp dark pointer line from inner cap to outer skirt */
+    /* 5. Crisp dark pointer line */
     knob_sincos(val_0_1000, &sx, &cs);
     int32_t px0 = cx + (sx * 2) / 256;
     int32_t py0 = cy - (cs * 2) / 256;
@@ -308,29 +598,26 @@ static void td_draw_knob(int32_t cx, int32_t cy, int32_t r, int32_t val_0_1000,
     }
 }
 
-/* ================= Authentic Behringer TD-3 Horizontal Slide Switches ================= */
-/* Draws the WAVEFORM switch (Sawtooth icon | [slider] | Square icon) */
-static void td_draw_wave_switch(int32_t x, int32_t y, uint8_t is_square)
+/* ================= Smooth Animated Behringer TD-3 Horizontal Slide Switches ================= */
+/* anim_0_8: 0 = left (SAW / OFF), 8 = right (SQUARE / ON) */
+static void td_draw_wave_switch(int32_t x, int32_t y, uint8_t anim_0_8)
 {
-    /* Sawtooth mini icon on left (10x8) */
     int32_t ix = x + 3, iy = y + 2;
     cv_line(ix,     iy + 7, ix + 4, iy + 1, C_TD_INK);
     cv_line(ix + 4, iy + 1, ix + 4, iy + 7, C_TD_INK);
     cv_line(ix + 4, iy + 7, ix + 9, iy + 1, C_TD_INK);
     cv_line(ix + 9, iy + 1, ix + 9, iy + 7, C_TD_INK);
 
-    /* Recessed black slide switch track */
     int32_t sx = x + 16, sw = 24, sh = 11;
     cv_rect(sx, y, sw, sh, C_TD_INK);
     cv_rect(sx + 1, y + 1, sw - 2, sh - 2, C_TD_CHAR2);
-    /* Ridged movable thumb tab */
-    int32_t tx = is_square ? (sx + sw - 11) : (sx + 2);
+
+    int32_t tx = sx + 2 + ((sw - 13) * (int32_t)anim_0_8) / 8;
     cv_rect(tx, y + 1, 9, sh - 2, C_TD_INK);
     td_vline(tx + 2, y + 2, sh - 4, C_TD_SILV_MID);
     td_vline(tx + 4, y + 2, sh - 4, C_TD_SILV_MID);
     td_vline(tx + 6, y + 2, sh - 4, C_TD_SILV_MID);
 
-    /* Square wave mini icon on right (10x8) */
     int32_t qx = sx + sw + 3, qy = y + 2;
     td_vline(qx,     qy + 1, 6, C_TD_INK);
     td_hline(qx,     qy + 1, 5, C_TD_INK);
@@ -339,13 +626,12 @@ static void td_draw_wave_switch(int32_t x, int32_t y, uint8_t is_square)
     td_vline(qx + 8, qy + 1, 6, C_TD_INK);
 }
 
-/* Draws the DISTORTION OFF / ON slide switch */
-static void td_draw_dist_switch(int32_t x, int32_t y, uint8_t is_on)
+static void td_draw_dist_switch(int32_t x, int32_t y, uint8_t anim_0_8)
 {
     int32_t sw = 24, sh = 11;
     cv_rect(x, y, sw, sh, C_TD_INK);
-    cv_rect(x + 1, y + 1, sw - 2, sh - 2, is_on ? C_TD_ACC_ORG : C_TD_CHAR2);
-    int32_t tx = is_on ? (x + sw - 11) : (x + 2);
+    cv_rect(x + 1, y + 1, sw - 2, sh - 2, anim_0_8 >= 4u ? C_TD_ACC_ORG : C_TD_CHAR2);
+    int32_t tx = x + 2 + ((sw - 13) * (int32_t)anim_0_8) / 8;
     cv_rect(tx, y + 1, 9, sh - 2, C_TD_INK);
     td_vline(tx + 2, y + 2, sh - 4, C_TD_SILV);
     td_vline(tx + 4, y + 2, sh - 4, C_TD_SILV);
@@ -358,7 +644,6 @@ static void td_draw_step_strip(int32_t y0, const td3_pattern_t *pat, const td3_s
 {
     uint32_t s;
     uint8_t len = pat->length ? pat->length : 16u;
-    /* 16 steps across 240px: x = 4 + s * 14.5 -> 8px margin: use 14px pitch (16*14=224, x0=8) */
     const int32_t x0 = 8;
     const int32_t pitch = 14;
 
@@ -374,12 +659,10 @@ static void td_draw_step_strip(int32_t y0, const td3_pattern_t *pat, const td3_s
         int is_acc  = (flags & TD3_SF_ACCENT) != 0u;
         int is_sld  = (flags & TD3_SF_SLIDE) != 0u;
 
-        /* 1. Red hardware LED above every step button! */
         int led_on = is_play || (is_cur && !seq->playing) || (in_len && !is_rest && is_acc && !seq->playing);
         uint16_t led_col = is_play ? C_TD_LED_ON : (is_cur ? C_WHITE : C_TD_LED_ON);
         td_led(sx + 6, y0 + 4, 2, led_on, led_col);
 
-        /* 2. Authentic silver rectangular TD-3 step keycap (12 x 26) */
         int32_t by = y0 + 10;
         int32_t bh = 25;
         uint16_t cap_bg;
@@ -396,37 +679,28 @@ static void td_draw_step_strip(int32_t y0, const td3_pattern_t *pat, const td3_s
 
         cv_rect(sx, by, 12, bh, C_TD_INK);
         cv_rect(sx + 1, by + 1, 10, bh - 2, cap_bg);
-        /* Top bevel highlight on silver buttons */
         if (in_len && !is_cur && !is_play && !is_rest)
             td_hline(sx + 1, by + 1, 10, C_TD_SILV_HI);
 
-        /* 3. Inside keycap: pitch height bar + Accent / Slide / Tie visual markers! */
         if (in_len && !is_rest) {
-            /* Pitch indicator bar (relative to C1..C4: 24..60) */
             int32_t norm = ((int32_t)st->note - 24) * 14 / 36;
             if (norm < 1) norm = 1;
             if (norm > 14) norm = 14;
             uint16_t bar_col = is_play ? C_TD_BG : (is_cur ? C_TD_BG : (is_acc ? C_TD_ACC_ORG : C_TD_INK));
-            if (is_tie) {
-                /* Horizontal tie dash */
+            if (is_tie)
                 cv_rect(sx + 2, by + 12, 8, 2, bar_col);
-            } else {
+            else
                 cv_rect(sx + 3, by + 19 - norm, 6, norm, bar_col);
-            }
-            /* Accent cap dot at top of button */
             if (is_acc)
                 cv_rect(sx + 2, by + 2, 8, 2, is_play ? C_WHITE : C_TD_LED_ON);
-            /* Slide bridge arrow into next step! */
             if (is_sld) {
                 cv_rect(sx + 6, by + bh - 4, 8, 2, C_TD_INK);
                 cv_rect(sx + 7, by + bh - 3, 6, 1, C_TD_BG);
             }
         } else if (in_len && is_rest) {
-            /* Subtle center dot for Rest */
             cv_rect(sx + 5, by + 11, 2, 2, C_TD_SILV_DK);
         }
 
-        /* Beat group divider marks (1, 5, 9, 13) */
         if ((s & 3u) == 0u)
             cv_rect(sx + 4, by + bh + 2, 4, 2, C_TD_INK);
         else
@@ -441,7 +715,6 @@ static void td_draw_scope(int32_t x, int32_t y, int32_t w, int32_t h,
     int32_t i;
     cv_rect(x, y, w, h, C_TD_INK);
     cv_rect(x + 1, y + 1, w - 2, h - 2, C_TD_SCOPE_BG);
-    /* Centerline & quarter grid */
     int32_t mid = y + h / 2;
     td_hline(x + 2, mid, w - 4, C_TD_SCOPE_GRD);
     td_vline(x + w / 2, y + 2, h - 4, C_TD_SCOPE_GRD);
@@ -468,22 +741,19 @@ static void td_draw_scope(int32_t x, int32_t y, int32_t w, int32_t h,
     }
 }
 
-/* ================= Custom Yellow TD-3-AM Boot Splash ================= */
+/* ================= Custom Yellow TD-3-AM Static Boot Splash ================= */
 void td3_ui_draw_splash(void)
 {
-    /* Draw in two 120px bands so APP_CANVAS_PX = 240*120 fits with zero cuts! */
     /* Top half: y = 0..119 */
     cv_begin(240, 120, C_TD_BG);
     td_frame(4, 4, 232, 116, C_TD_INK);
     td_frame(6, 6, 228, 114, C_TD_INK);
-    /* Erase bottom borders of top half so frame continues seamlessly into bottom half */
     cv_rect(5, 118, 230, 2, C_TD_BG);
     td_vline(4, 118, 2, C_TD_INK);
     td_vline(6, 118, 2, C_TD_INK);
     td_vline(233, 118, 2, C_TD_INK);
     td_vline(235, 118, 2, C_TD_INK);
 
-    /* Giant Behringer TD-3 geometric logo + AM badge */
     td_draw_logo(34, 22, 3);
     td_bar(170, 22, 38, 30, "", C_TD_INK, C_TD_BG);
     td_text_cx(170, 25, 38, &FONT_M, "AM", C_TD_BG);
@@ -502,13 +772,84 @@ void td3_ui_draw_splash(void)
     td_hline(4, 115, 232, C_TD_INK);
     td_hline(6, 113, 228, C_TD_INK);
 
-    /* Big iconic Acid Smiley centered with red TEMPO LED directly above it! */
     td_led(120, 12, 4, 1, C_TD_LED_ON);
-    td_draw_smiley(120, 58, 34, 1);
+    td_draw_smiley_live(120, 58, 34, 0, 0, 0, 0, 0u, 0, 0);
 
     td_bar(26, 98, 188, 13, "M-VAVE FM-1  CUSTOM FIRMWARE", C_TD_CHAR, C_TD_BG);
     cv_blit(0, 120);
     lcd_sync();
+}
+
+/* ================= Animated Power-On Acid Wake-Up Sequence ================= */
+static void draw_boot_anim(const td3_ui_t *u, uint32_t now_ms)
+{
+    uint32_t t = now_ms >= u->boot_start_ms ? (now_ms - u->boot_start_ms) : 0u;
+    td3_ui_t tmp = *u;
+
+    /* Springy overshoot radius pop (0..320 ms: 12 -> 38 -> 34) */
+    int32_t r = 34;
+    if (t < 220u)
+        r = 12 + (int32_t)(t * 26u / 220u);
+    else if (t < 320u)
+        r = 38 - (int32_t)((t - 220u) * 4u / 100u);
+
+    /* Wake-up choreography: blink -> acid chime wide smile -> cheeky wink! */
+    tmp.expr_override = TD3_EXPR_AUTO;
+    tmp.expr_until = 0u;
+    tmp.blink_until = 0u;
+    tmp.eye_x = 0;
+    tmp.eye_y = 0;
+    if (t < 240u) {
+        tmp.blink_until = now_ms + 50u;          /* Eyes closed while popping in */
+    } else if (t >= 320u && t < 560u) {
+        tmp.eye_x = -65 + (int16_t)((t - 320u) * 130u / 240u); /* Curious left-to-right glance */
+    } else if (t >= 800u && t < 1180u) {
+        tmp.expr_override = TD3_EXPR_WINK;       /* Cheeky TD-3-AM wink! */
+        tmp.expr_until = now_ms + 50u;
+        tmp.spark_until = now_ms + 50u;
+    }
+
+    /* Top half (y = 0..119) */
+    cv_begin(240, 120, C_TD_BG);
+    td_frame(4, 4, 232, 116, C_TD_INK);
+    td_frame(6, 6, 228, 114, C_TD_INK);
+    cv_rect(5, 118, 230, 2, C_TD_BG);
+    td_vline(4, 118, 2, C_TD_INK); td_vline(6, 118, 2, C_TD_INK);
+    td_vline(233, 118, 2, C_TD_INK); td_vline(235, 118, 2, C_TD_INK);
+
+    td_draw_logo(34, 22, 3);
+    td_bar(170, 22, 38, 30, "", C_TD_INK, C_TD_BG);
+    td_text_cx(170, 25, 38, &FONT_M, "AM", C_TD_BG);
+
+    td_hline(18, 62, 204, C_TD_INK);
+    td_text_cx(0, 70, 240, &FONT_B, "ANALOG BASS LINE SYNTH", C_TD_INK);
+    td_text_cx(0, 90, 240, &FONT_XS,
+               t >= 800u ? "ACID READY  -  PRESS ANY KEY" : "WARMING UP DIODE LADDER...",
+               C_TD_CHAR);
+    cv_blit(0, 0);
+
+    /* Bottom half (y = 120..239) */
+    cv_begin(240, 120, C_TD_BG);
+    td_vline(4, 0, 116, C_TD_INK); td_vline(6, 0, 114, C_TD_INK);
+    td_vline(233, 0, 114, C_TD_INK); td_vline(235, 0, 116, C_TD_INK);
+    td_hline(4, 115, 232, C_TD_INK); td_hline(6, 113, 228, C_TD_INK);
+
+    /* Expanding acid wake-up ring behind Smiley */
+    if (t >= 260u && t < 900u) {
+        int32_t rr = 34 + (int32_t)((t - 260u) * 32u / 640u);
+        td_ring(120, 58, rr, rr - 2, C_TD_BG_DARK);
+    }
+    td_led(120, 12, 4, (t >= 220u), C_TD_LED_ON);
+    td_draw_smiley_live(120, 58, r, &tmp, 0, 0, 0, now_ms, 0, 1);
+
+    /* Animated 16-segment LED-wave progress strip along bottom */
+    int32_t fill_w = (int32_t)(t * 184u / 1300u);
+    if (fill_w > 184) fill_w = 184;
+    cv_rect(26, 98, 188, 12, C_TD_INK);
+    cv_rect(28, 100, 184, 8, C_TD_CHAR);
+    if (fill_w > 0)
+        cv_rect(28, 100, fill_w, 8, t >= 800u ? C_TD_LED_ON : C_TD_BG);
+    cv_blit(0, 120);
 }
 
 /* ================= VIEW 0: MAIN TD-3-AM FACEPLATE (HOME) ================= */
@@ -524,23 +865,25 @@ static void draw_main_top(const td3_ui_t *u, const td3_settings_t *cfg,
     td_draw_logo(5, 5, 1);
     td_bar(52, 4, 22, 13, "AM", C_TD_INK, C_TD_BG);
 
-    /* Toast message OR Pattern + BPM + Live Note readout */
-    if (now_ms < u->toast_until) {
+    if (u->riser_active) {
+        /* Live Acid Drop Tension Riser bar! */
+        td_bar(78, 3, 158, 15, "", C_TD_INK, C_TD_BG);
+        int32_t rw = (int32_t)(u->riser_pct * 154u / 100u);
+        if (rw > 0) cv_rect(80, 5, rw, 11, C_TD_LED_ON);
+        td_text_cx(78, 4, 158, &FONT_XS, "ACID DROP RISER!", C_WHITE);
+    } else if (now_ms < u->toast_until) {
         td_bar(78, 3, 158, 15, "", C_TD_INK, C_TD_BG);
         int32_t x = cv_text(84, 4, &FONT_XS, u->toast_a, C_TD_BG);
         cv_text(x + 6, 4, &FONT_XS, u->toast_b, C_WHITE);
     } else {
-        /* Pattern badge (shows queued pattern flashing if switching!) */
         td3_pat_label(seq->cur_pat, buf);
         if (seq->chain_ab) td_cat(buf, "+");
         td_bar(78, 3, 44, 15, buf, C_TD_CHAR, C_TD_BG);
 
-        /* Tempo BPM */
         td_int((int32_t)(cfg->bpm_x10 / 10u), buf);
         td_cat(buf, seq->ext_clock_active ? " EXT" : " BPM");
         cv_text(126, 4, &FONT_XS, buf, C_TD_INK);
 
-        /* Current live note + Play LED */
         td_note(meter->current_note, num);
         td_bar(186, 3, 34, 15, num, meter->accent_active ? C_TD_ACC_ORG : C_TD_CHAR,
                meter->accent_active ? C_WHITE : C_TD_BG);
@@ -548,13 +891,12 @@ static void draw_main_top(const td3_ui_t *u, const td3_settings_t *cfg,
     }
     td_hline(4, 21, 232, C_TD_INK);
 
-    /* Upper Knob Deck (y=22..95): The 4 live Acid VCF/ENV knobs mapped to K1..K4! */
+    /* Upper Knob Deck (y=22..95): K1..K4 */
     td_draw_knob( 30, 58, 16, (int32_t)cfg->cutoff,    "CUTOFF", active_k == 0);
     td_draw_knob( 90, 58, 16, (int32_t)cfg->resonance, "RESO",   active_k == 1);
     td_draw_knob(150, 58, 16, (int32_t)cfg->env_mod,   "ENVMOD", active_k == 2);
     td_draw_knob(210, 58, 16, (int32_t)cfg->decay,     "DECAY",  active_k == 3);
 
-    /* Crisp mini percentage readouts under the 4 knobs */
     static const int32_t KX[4] = {30, 90, 150, 210};
     uint16_t kvals[4] = {cfg->cutoff, cfg->resonance, cfg->env_mod, cfg->decay};
     for (int i = 0; i < 4; i++) {
@@ -563,25 +905,21 @@ static void draw_main_top(const td3_ui_t *u, const td3_settings_t *cfg,
         td_text_cx(KX[i] - 20, 81, 40, &FONT_T, buf, (active_k == i) ? C_TD_LED_ON : C_TD_CHAR);
     }
 
-    /* Section divider into middle iconic TD-3 panel (y=96..119 continues seamlessly to bottom half!) */
+    /* Section divider into middle iconic TD-3 panel */
     td_hline(4, 96, 232, C_TD_INK);
 
-    /* Top headers of the 4 middle panel boxes (matching TD-3-AM photo!) */
-    /* Box 1: WAVEFORM (x=4..70) */
     td_frame(4, 99, 65, 13, C_TD_INK);
     td_text_cx(4, 99, 65, &FONT_T, "WAVEFORM", C_TD_INK);
     td_vline(71, 97, 23, C_TD_INK);
 
-    /* Box 2: ACCENT (x=74..132) */
     td_frame(74, 99, 57, 13, C_TD_INK);
     td_text_cx(74, 99, 57, &FONT_T, "ACCENT", C_TD_INK);
     td_vline(133, 97, 23, C_TD_INK);
 
-    /* Box 3: Red TEMPO LED directly above the Iconic Acid Smiley (x=136..184) */
-    td_led(160, 107, 4, seq->beat_led > 0u, C_TD_LED_ON);
+    /* Red TEMPO LED directly above the Living Acid Smiley */
+    td_led(160, 107, 4, seq->beat_led > 0u || u->riser_active, C_TD_LED_ON);
     td_vline(186, 97, 23, C_TD_INK);
 
-    /* Box 4: DISTORTION (x=189..236) */
     td_frame(189, 99, 47, 13, C_TD_INK);
     td_text_cx(189, 99, 47, &FONT_T, "DIST", C_TD_INK);
 
@@ -598,13 +936,12 @@ static void draw_main_bottom(const td3_ui_t *u, const td3_settings_t *cfg,
 
     cv_begin(240, 120, C_TD_BG);
 
-    /* Continuation of middle panel (screen y = 120..169 => local y = 0..49) */
     td_vline(71, 0, 50, C_TD_INK);
     td_vline(133, 0, 50, C_TD_INK);
     td_vline(186, 0, 50, C_TD_INK);
 
-    /* Box 1 content: WAVEFORM slide switch + TUNE readout */
-    td_draw_wave_switch(7, 6, cfg->waveform);
+    /* Box 1: Smooth animated WAVEFORM slide switch + TUNE readout */
+    td_draw_wave_switch(7, 6, u->wave_anim);
     cv_text(6, 23, &FONT_T, cfg->waveform ? "SQUARE" : "SAWTOOTH", C_TD_INK);
     buf[0] = 0;
     td_cat(buf, "TUNE ");
@@ -613,52 +950,54 @@ static void draw_main_bottom(const td3_ui_t *u, const td3_settings_t *cfg,
     td_cat(buf, t2);
     cv_text(6, 36, &FONT_T, buf, C_TD_CHAR);
 
-    /* Box 2 content: ACCENT silver knob (controlled by ALGO encoder!) + live C13 level */
+    /* Box 2: ACCENT silver knob */
     td_draw_knob(103, 21, 14, (int32_t)cfg->accent, "", active_k == 4);
     td_int((int32_t)(cfg->accent / 10u), buf);
     td_cat(buf, "%");
     td_text_cx(76, 38, 54, &FONT_T, buf, (active_k == 4) ? C_TD_LED_ON : C_TD_INK);
 
-    /* Box 3 content: THE ICONIC ACID SMILEY (centered at x=160, local y=24 => screen y=144!) */
-    int smiley_pulse = (meter->accent_active || (cfg->dist_on && meter->clip_flash));
-    td_draw_smiley(160, 23, 21, smiley_pulse);
+    /* Box 3: THE LIVING, SOUND-REACTIVE ACID SMILEY (screen y=144 => local y=23)! */
+    td_draw_smiley_live(160, 23, 21, u, cfg, seq, meter, now_ms, 0, 1);
 
-    /* Box 4 content: DISTORTION OFF/ON slide switch + red LED + mini drive bar */
+    /* Box 4: Smooth animated DISTORTION slide switch + red LED + drive bar */
     td_led(212, 6, 3, cfg->dist_on, C_TD_LED_ON);
-    td_draw_dist_switch(200, 14, cfg->dist_on);
+    td_draw_dist_switch(200, 14, u->dist_anim);
     td_text_cx(189, 28, 47, &FONT_T, cfg->dist_on ? "ON" : "OFF", cfg->dist_on ? C_TD_LED_ON : C_TD_CHAR);
-    /* Mini distortion drive meter bar */
     cv_rect(192, 41, 41, 5, C_TD_INK);
     cv_rect(193, 42, (int32_t)(cfg->dist_drive * 39u / 1000u), 3, cfg->dist_on ? C_TD_LED_ON : C_TD_SILV_MID);
 
-    /* Divider into Bottom 16-Step Sequencer Deck (local y=52..119 => screen y=172..239) */
+    /* Divider into Bottom 16-Step Sequencer Deck */
     td_hline(4, 51, 232, C_TD_INK);
 
-    /* Authentic TD-3 dark charcoal mode header bar above step buttons */
     buf[0] = 0;
     td_cat(buf, td3_mode_name(seq->mode));
     if (seq->live_rec_armed) td_cat(buf, " [REC]");
     td_bar(4, 54, 108, 13, buf, seq->live_rec_armed ? C_TD_LED_ON : C_TD_CHAR,
            seq->live_rec_armed ? C_WHITE : C_TD_BG);
 
-    /* Right side header: Length / Triplet / Transpose / Dirty */
     buf[0] = 0;
-    td_int(pat->length, t2); td_cat(buf, t2); td_cat(buf, pat->triplet ? "T " : "ST ");
-    if (cfg->transpose != 0) {
-        td_cat(buf, "TR");
-        if (cfg->transpose > 0) td_cat(buf, "+");
-        td_int(cfg->transpose, t2);
+    if (u->aftertouch > 12u) {
+        /* Live expressive aftertouch bar indicator! */
+        td_cat(buf, "PRESS ");
+        td_int((int32_t)(u->aftertouch * 100u / 127u), t2);
         td_cat(buf, t2);
+        td_cat(buf, "%");
+        td_bar(116, 54, 120, 13, buf, C_TD_ACC_ORG, C_WHITE);
     } else {
-        td_cat(buf, cfg->waveform ? "SQR" : "SAW");
-        if (seq->dirty) td_cat(buf, " *");
+        td_int(pat->length, t2); td_cat(buf, t2); td_cat(buf, pat->triplet ? "T " : "ST ");
+        if (cfg->transpose != 0) {
+            td_cat(buf, "TR");
+            if (cfg->transpose > 0) td_cat(buf, "+");
+            td_int(cfg->transpose, t2);
+            td_cat(buf, t2);
+        } else {
+            td_cat(buf, cfg->waveform ? "SQR" : "SAW");
+            if (seq->dirty) td_cat(buf, " *");
+        }
+        td_bar(116, 54, 120, 13, buf, C_TD_CHAR, C_TD_BG);
     }
-    td_bar(116, 54, 120, 13, buf, C_TD_CHAR, C_TD_BG);
 
-    /* 16 Silver Tactile Step Buttons + Red LEDs (local y=69..106) */
     td_draw_step_strip(69, pat, seq, 0);
-
-    /* Bottom Selector Footer Bar (local y=108..119) */
     td_bar(4, 107, 232, 12, "EDIT:WAVE  ENV:DIST  ARP:RAND  SEQ:EDIT", C_TD_INK, C_TD_BG);
 
     cv_blit(0, 120);
@@ -671,17 +1010,15 @@ static void draw_dist_view(const td3_ui_t *u, const td3_settings_t *cfg,
     char buf[28], num[12];
     int active_k = (now_ms < u->active_knob_until) ? (int)u->active_knob : -1;
 
-    /* Top half (y=0..119): Header + 3 Big DS-1 Distortion Metallic Knobs + ON/OFF Switch */
     cv_begin(240, 120, C_TD_BG);
     td_bar(4, 4, 144, 16, "TD-3-AM  DISTORTION", C_TD_INK, C_TD_BG);
     td_led(160, 12, 4, cfg->dist_on, C_TD_LED_ON);
-    td_draw_dist_switch(171, 6, cfg->dist_on);
+    td_draw_dist_switch(171, 6, u->dist_anim);
     td_bar(201, 5, 34, 14, cfg->dist_on ? "ON" : "OFF",
            cfg->dist_on ? C_TD_LED_ON : C_TD_CHAR,
            cfg->dist_on ? C_WHITE : C_TD_BG);
     td_hline(4, 23, 232, C_TD_INK);
 
-    /* 3 Big Iconic Behringer TD-3 Distortion Knobs: DISTORTION, TONE, LEVEL! */
     td_draw_knob( 44, 64, 20, (int32_t)cfg->dist_drive, "DISTORTION", active_k == 0);
     td_draw_knob(120, 64, 20, (int32_t)cfg->dist_tone,  "TONE",       active_k == 1);
     td_draw_knob(196, 64, 20, (int32_t)cfg->dist_level, "LEVEL",      active_k == 2);
@@ -696,10 +1033,7 @@ static void draw_dist_view(const td3_ui_t *u, const td3_settings_t *cfg,
     td_hline(4, 111, 232, C_TD_INK);
     cv_blit(0, 0);
 
-    /* Bottom half (y=120..239): Live Post-Distortion Oscilloscope + Acid Mods Strip */
     cv_begin(240, 120, C_TD_BG);
-
-    /* Live Oscilloscope label + live VCF cutoff Hz readout */
     cv_text(8, 0, &FONT_T, "ANALOG OUTPUT SCOPE", C_TD_INK);
     buf[0] = 0;
     td_cat(buf, "VCF ");
@@ -710,10 +1044,8 @@ static void draw_dist_view(const td3_ui_t *u, const td3_settings_t *cfg,
 
     td_draw_scope(6, 14, 228, 56, meter, cfg->dist_on);
 
-    /* Optional Acid Circuit Mods (K4: Sub-Osc, EDIT: Pre-OD, LFO: Accent Sweep Boost) */
     td_bar(6, 75, 228, 12, "ACID CIRCUIT MODS  (STOCK = ALL OFF)", C_TD_CHAR, C_TD_BG);
 
-    /* 3 tactile mod badges */
     buf[0] = 0; td_cat(buf, "SUB:");
     if (cfg->mod_sub == 0u) td_cat(buf, "OFF");
     else { td_int(cfg->mod_sub, num); td_cat(buf, num); }
@@ -747,10 +1079,8 @@ static void draw_seq_view(const td3_ui_t *u, const td3_settings_t *cfg,
     int is_acc  = (fl & TD3_SF_ACCENT) != 0u;
     int is_sld  = (fl & TD3_SF_SLIDE) != 0u;
 
-    /* Top Half (y=0..119): TD-3 PITCH MODE / TIME MODE Panel + Active Step Inspector */
     cv_begin(240, 120, C_TD_BG);
 
-    /* Mode pill bar (exact TD-3 PITCH MODE / TIME MODE / STEP GRID aesthetic!) */
     td_bar(4, 4, 118, 15, td3_mode_name(seq->mode),
            (seq->mode == TD3_MODE_PITCH_WR || seq->mode == TD3_MODE_TIME_WR) ? C_TD_LED_ON : C_TD_INK,
            (seq->mode == TD3_MODE_PITCH_WR || seq->mode == TD3_MODE_TIME_WR) ? C_WHITE : C_TD_BG);
@@ -761,16 +1091,13 @@ static void draw_seq_view(const td3_ui_t *u, const td3_settings_t *cfg,
     td_cat(buf, pat->triplet ? "T" : "S");
     td_bar(126, 4, 72, 15, buf, C_TD_CHAR, C_TD_BG);
 
-    /* Play LED + Beat LED */
     td_led(212, 11, 4, seq->playing, C_TD_LED_GRN);
     td_led(227, 11, 4, seq->beat_led > 0u, C_TD_LED_ON);
     td_hline(4, 22, 232, C_TD_INK);
 
-    /* Selected Step Inspector Card (y=26..74) */
     cv_rect(6, 26, 228, 48, C_TD_INK);
     cv_rect(7, 27, 226, 46, C_TD_BG_DARK);
 
-    /* Left: Step number + giant Note Name */
     buf[0] = 0; td_cat(buf, "STEP ");
     if (es + 1u < 10u) td_cat(buf, "0");
     td_int((int32_t)(es + 1u), num); td_cat(buf, num);
@@ -785,20 +1112,16 @@ static void draw_seq_view(const td3_ui_t *u, const td3_settings_t *cfg,
         cv_text(12, 45, &FONT_M, buf, C_TD_INK);
     }
 
-    /* Right: 4 authentic TD-3 step attribute indicators with red LEDs! */
-    /* GATE / TIE / REST */
     const char *gate_str = is_rest ? "REST" : (is_tie ? "TIE" : "NOTE");
     td_bar(92, 31, 64, 17, gate_str, is_rest ? C_TD_SILV_MID : C_TD_CHAR,
            is_rest ? C_TD_INK : C_TD_BG);
 
-    /* OCTAVE badge */
-    int32_t oct_rel = ((int32_t)st->note / 12) - 3; /* relative to C2 = 36 (oct 3 -> 0) */
+    int32_t oct_rel = ((int32_t)st->note / 12) - 3;
     buf[0] = 0; td_cat(buf, "OCT ");
     if (oct_rel > 0) td_cat(buf, "+");
     td_int(oct_rel, num); td_cat(buf, num);
     td_bar(162, 31, 66, 17, buf, C_TD_CHAR, C_TD_BG);
 
-    /* ACCENT & SLIDE buttons with red LEDs just like TD-3 bottom-right panel! */
     cv_rect(92, 52, 64, 17, C_TD_INK);
     cv_rect(93, 53, 62, 15, is_acc ? C_TD_ACC_ORG : C_TD_SILV);
     td_led(101, 60, 3, is_acc, C_TD_LED_ON);
@@ -809,7 +1132,6 @@ static void draw_seq_view(const td3_ui_t *u, const td3_settings_t *cfg,
     td_led(171, 60, 3, is_sld, C_TD_LED_ON);
     cv_text(178, 54, &FONT_T, "SLIDE", is_sld ? C_TD_BG : C_TD_INK);
 
-    /* Authentic TD-3 1-Octave Pitch Keyboard Strip (C..B, y=79..117) */
     {
         static const uint8_t W_PC[8] = {0, 2, 4, 5, 7, 9, 11, 12};
         static const uint8_t B_PC[5] = {1, 3, 6, 8, 10};
@@ -817,7 +1139,6 @@ static void draw_seq_view(const td3_ui_t *u, const td3_settings_t *cfg,
         int32_t pc = is_rest ? -1 : ((int32_t)st->note % 12);
         int32_t kx0 = 8, kw = 28;
         int i;
-        /* White keys (silver keys with crisp TD-3 note letters C..C!) */
         static const char *const WL[8] = {"C", "D", "E", "F", "G", "A", "B", "C"};
         for (i = 0; i < 8; i++) {
             int lit = (pc == (int32_t)(W_PC[i] % 12) && i < 7);
@@ -826,7 +1147,6 @@ static void draw_seq_view(const td3_ui_t *u, const td3_settings_t *cfg,
             cv_rect(kx + 1, 81, kw - 4, 34, lit ? C_TD_LED_ON : C_TD_SILV);
             td_text_cx(kx, 102, kw - 2, &FONT_T, WL[i], lit ? C_WHITE : C_TD_INK);
         }
-        /* Black keys overlaid */
         for (i = 0; i < 5; i++) {
             int lit = (pc == (int32_t)B_PC[i]);
             int32_t bx = kx0 + (int32_t)B_AT[i] * kw + kw - 9;
@@ -839,16 +1159,13 @@ static void draw_seq_view(const td3_ui_t *u, const td3_settings_t *cfg,
     (void)u; (void)cfg; (void)now_ms;
     cv_blit(0, 0);
 
-    /* Bottom Half (y=120..239): 16-Step Grid + Encoder Legend */
     cv_begin(240, 120, C_TD_BG);
 
-    /* 4 Encoder legend pills: K1..K4 */
     td_bar(  4, 4, 55, 14, "K1:NOTE", C_TD_CHAR, C_TD_BG);
     td_bar( 63, 4, 55, 14, "K2:OCT",  C_TD_CHAR, C_TD_BG);
     td_bar(122, 4, 55, 14, "K3:GATE", C_TD_CHAR, C_TD_BG);
     td_bar(181, 4, 55, 14, "K4:A/S",  C_TD_CHAR, C_TD_BG);
 
-    /* 16-step pitch mini-timeline bar above step buttons (local y=24..54) */
     cv_rect(8, 24, 224, 30, C_TD_INK);
     cv_rect(9, 25, 222, 28, C_TD_SCOPE_BG);
     for (uint32_t s = 0; s < 16u; s++) {
@@ -866,10 +1183,7 @@ static void draw_seq_view(const td3_ui_t *u, const td3_settings_t *cfg,
         }
     }
 
-    /* 16 Silver Tactile Step Buttons with edit cursor! */
     td_draw_step_strip(60, pat, seq, 1);
-
-    /* Helpful TD-3 SEQ shortcut bar */
     td_bar(4, 106, 232, 13, "REC:PITCH  EDIT:TIME  ENV:ACC  LFO:SLD", C_TD_INK, C_TD_BG);
     cv_blit(0, 120);
 }
@@ -888,15 +1202,12 @@ static void draw_glo_view(const td3_ui_t *u, const td3_settings_t *cfg,
         "MIDI OUTPUT", "RAND SCALE", "BLUETOOTH MIDI"
     };
 
-    /* Top Half: Header + authentic TD-3 TRACK / MODE rotary visualizers */
     cv_begin(240, 120, C_TD_BG);
     td_bar(4, 4, 152, 15, "TD-3-AM  GLOBAL & TRACK", C_TD_INK, C_TD_BG);
-    /* CPU load + battery badge */
     val[0] = 0; td_cat(val, "CPU "); td_int((int32_t)plat_cpu_pct(), num); td_cat(val, num); td_cat(val, "%");
     td_bar(160, 4, 76, 15, val, C_TD_CHAR, C_TD_BG);
     td_hline(4, 22, 232, C_TD_INK);
 
-    /* Left mini rotary: TRACK / PATTERN GROUP (I..IV) */
     td_frame(6, 26, 110, 42, C_TD_INK);
     td_bar(8, 28, 106, 11, "TRACK / PAT GRP", C_TD_CHAR, C_TD_BG);
     {
@@ -909,7 +1220,6 @@ static void draw_glo_view(const td3_ui_t *u, const td3_settings_t *cfg,
         }
     }
 
-    /* Right mini rotary: MODE (PAT PLAY / TRK PLAY) + Smile icon */
     td_frame(122, 26, 112, 42, C_TD_INK);
     td_bar(124, 28, 108, 11, "SYNC / CHAIN", C_TD_CHAR, C_TD_BG);
     td_bar(126, 44, 48, 18, td3_sync_name(cfg->sync_mode), C_TD_INK, C_TD_BG);
@@ -917,7 +1227,6 @@ static void draw_glo_view(const td3_ui_t *u, const td3_settings_t *cfg,
            seq->chain_ab ? C_TD_ACC_ORG : C_TD_SILV,
            seq->chain_ab ? C_WHITE : C_TD_INK);
 
-    /* First 2 rows of scrollable settings list (y=77, 98 => exact 2px rhythm into bottom half y=0!) */
     uint32_t scroll = u->glo_cursor >= 4u ? (uint32_t)(u->glo_cursor - 3u) : 0u;
     if (scroll + 6u > GLO_NITEMS) scroll = GLO_NITEMS - 6u;
 
@@ -928,7 +1237,6 @@ static void draw_glo_view(const td3_ui_t *u, const td3_settings_t *cfg,
         cv_rect(6, ry, 228, 19, sel ? C_TD_INK : C_TD_BG_DARK);
         cv_text(12, ry + 2, &FONT_XS, ITEMS[idx], sel ? C_TD_BG : C_TD_INK);
 
-        /* Format item value */
         val[0] = 0;
         switch (idx) {
         case 0: td_cat(val, seq->mode == TD3_MODE_TRACK_PLAY ? "TRACK PLAY" : "PATTERN PLAY"); break;
@@ -949,7 +1257,6 @@ static void draw_glo_view(const td3_ui_t *u, const td3_settings_t *cfg,
     }
     cv_blit(0, 0);
 
-    /* Bottom Half: Remaining 4 rows (uniform 21px rhythm: y=0, 21, 42, 63!) + footer bar */
     cv_begin(240, 120, C_TD_BG);
     for (uint32_t r = 2u; r < 6u; r++) {
         uint32_t idx = scroll + r;
@@ -977,23 +1284,194 @@ static void draw_glo_view(const td3_ui_t *u, const td3_settings_t *cfg,
         cv_text(226 - text_w(&FONT_XS, val), ry + 2, &FONT_XS, val, sel ? C_WHITE : C_TD_CHAR);
     }
 
-    td_bar(4, 91, 232, 12, "SEL+REC:CLEAR  SEL+ARP:COPY  SEL+EDIT:PASTE", C_TD_CHAR, C_TD_BG);
+    td_bar(4, 91, 232, 12, "SEL+HOME:RAVE  SEL+GLO:SIMON  SEL+PLAY:DROP", C_TD_CHAR, C_TD_BG);
     td_bar(4, 106, 232, 13, "SELECT:SCROLL  K1:CHANGE  SAVE:FLASH", C_TD_INK, C_TD_BG);
+    cv_blit(0, 120);
+}
+
+/* ================= VIEW 4: FULL-SCREEN ACID RAVE MODE (SEL + HOME) ================= */
+static void draw_rave_bg_rays(int32_t cx, int32_t cy, int32_t r,
+                              const td3_ui_t *u, const td3_settings_t *cfg,
+                              const td3_seq_t *seq, const td3_meter_t *meter, uint32_t now_ms)
+{
+    int32_t env_px = meter ? (int32_t)(meter->env_level * 22.0f) : 0;
+    int32_t beat_px = (seq && seq->beat_led > 0u) ? (int32_t)(seq->beat_led * 2u) : 0;
+    uint16_t ring_col = (cfg->dist_on && meter->clip_flash) ? C_TD_LED_ON
+                      : (cfg->dist_on ? C_TD_ACC_ORG : C_TD_BG_DARK);
+
+    /* 8 slowly rotating Acid House sunburst rays behind the giant Smiley! */
+    uint32_t spin = (now_ms / (cfg->dist_on ? 120u : 240u)) & 15u;
+    int32_t ray_len = r + 18 + env_px + beat_px + (u->aftertouch / 5);
+    for (int s = 0; s < 8; s++) {
+        uint32_t ai = (uint32_t)((s * 2 + (int)spin) & 15);
+        int32_t x0 = cx + (SIN16[ai] * (r + 3)) / 256;
+        int32_t y0 = cy - (COS16[ai] * (r + 3)) / 256;
+        int32_t x1 = cx + (SIN16[ai] * ray_len) / 256;
+        int32_t y1 = cy - (COS16[ai] * ray_len) / 256;
+        td_thick_line(x0, y0, x1, y1, ring_col);
+    }
+
+    /* Two pulsing echo halo rings */
+    int32_t r1 = r + 7 + (env_px / 2) + (beat_px / 2);
+    int32_t r2 = r + 18 + env_px + beat_px;
+    td_ring(cx, cy, r1, r1 - 2, ring_col);
+    if (r2 < 116)
+        td_ring(cx, cy, r2, r2 - 1, cfg->dist_on ? C_TD_ACC_ORG : C_TD_BG_HI);
+}
+
+static void draw_rave_view(const td3_ui_t *u, const td3_settings_t *cfg,
+                           const td3_seq_t *seq, const td3_meter_t *meter, uint32_t now_ms)
+{
+    char buf[24], num[12];
+    const int32_t scx = 120;
+    const int32_t scy = 108;             /* Centered nicely above bottom scope ribbon! */
+    const int32_t sr  = 64 + (seq->beat_led > 3u ? 2 : 0) + (meter->accent_active ? 2 : 0);
+
+    /* Top half (y = 0..119) */
+    cv_begin(240, 120, C_TD_BG);
+    draw_rave_bg_rays(scx, scy, sr, u, cfg, seq, meter, now_ms);
+    td_draw_smiley_live(scx, scy, sr, u, cfg, seq, meter, now_ms, 1, 1);
+
+    /* Compact sleek header overlay (y = 2..19) */
+    td_draw_logo(5, 5, 1);
+    td_bar(52, 4, 22, 13, "AM", C_TD_INK, C_TD_BG);
+    if (u->riser_active) {
+        td_bar(78, 3, 158, 15, "", C_TD_INK, C_TD_BG);
+        int32_t rw = (int32_t)(u->riser_pct * 154u / 100u);
+        if (rw > 0) cv_rect(80, 5, rw, 11, C_TD_LED_ON);
+        td_text_cx(78, 4, 158, &FONT_XS, "ACID DROP RISER!", C_WHITE);
+    } else if (now_ms < u->toast_until) {
+        td_bar(78, 3, 158, 15, "", C_TD_INK, C_TD_BG);
+        int32_t x = cv_text(84, 4, &FONT_XS, u->toast_a, C_TD_BG);
+        cv_text(x + 6, 4, &FONT_XS, u->toast_b, C_WHITE);
+    } else {
+        td3_pat_label(seq->cur_pat, buf);
+        td_bar(78, 3, 44, 15, buf, C_TD_CHAR, C_TD_BG);
+        td_int((int32_t)(cfg->bpm_x10 / 10u), buf);
+        td_cat(buf, " BPM");
+        cv_text(126, 4, &FONT_XS, buf, C_TD_INK);
+        td_note(meter->current_note, num);
+        td_bar(186, 3, 34, 15, num, meter->accent_active ? C_TD_ACC_ORG : C_TD_CHAR,
+               meter->accent_active ? C_WHITE : C_TD_BG);
+        td_led(229, 10, 4, seq->playing, seq->bar_led ? C_TD_LED_ON : C_TD_LED_GRN);
+    }
+    cv_blit(0, 0);
+
+    /* Bottom half (y = 120..239 => Smiley cy shifted by -120 => -12!) */
+    cv_begin(240, 120, C_TD_BG);
+    draw_rave_bg_rays(scx, scy - 120, sr, u, cfg, seq, meter, now_ms);
+    td_draw_smiley_live(scx, scy - 120, sr, u, cfg, seq, meter, now_ms, 1, 1);
+
+    /* Live Oscilloscope ribbon right below Smiley's chin (local y = 73..102) */
+    td_draw_scope(6, 73, 228, 30, meter, cfg->dist_on);
+    td_bar(4, 106, 232, 12, "HOME:PANEL  KEYS:PLAY  K1-4:VCF  ARP:RAND", C_TD_INK, C_TD_BG);
+    cv_blit(0, 120);
+}
+
+/* ================= VIEW 5: ACID SIMON 303 MEMORY GAME (SEL + GLO) ================= */
+static void draw_simon_view(const td3_ui_t *u, const td3_settings_t *cfg,
+                            const td3_seq_t *seq, const td3_meter_t *meter, uint32_t now_ms)
+{
+    static const char *const PAD_LBL[8] = {"C", "D", "Eb", "F", "G", "Ab", "Bb", "C'"};
+    char buf[32], num[12];
+
+    /* Top half (y = 0..119): Header + Acid Smiley Referee + Status Banner */
+    cv_begin(240, 120, C_TD_BG);
+
+    td_bar(4, 4, 104, 15, "ACID SIMON 303", C_TD_INK, C_TD_BG);
+    buf[0] = 0; td_cat(buf, "RD "); td_int(u->simon_score + 1, num); td_cat(buf, num);
+    td_bar(112, 4, 54, 15, buf, C_TD_CHAR, C_TD_BG);
+    buf[0] = 0; td_cat(buf, "HI "); td_int(u->simon_best, num); td_cat(buf, num);
+    td_bar(170, 4, 52, 15, buf, C_TD_CHAR, C_TD_BG);
+    td_led(230, 11, 4, u->simon_lit < 8u || u->simon_state == TD3_SIMON_WIN,
+           u->simon_state == TD3_SIMON_WIN ? C_TD_LED_GRN : C_TD_LED_ON);
+    td_hline(4, 22, 232, C_TD_INK);
+
+    /* Expressive Acid Smiley Referee centered at (120, 60) radius 27! */
+    td_draw_smiley_live(120, 60, 27, u, cfg, seq, meter, now_ms, 0, 1);
+
+    /* Status callout banner (y = 97..114) */
+    buf[0] = 0;
+    uint16_t sbg = C_TD_CHAR, sfg = C_TD_BG;
+    if (now_ms < u->toast_until) {
+        td_cat(buf, u->toast_a);
+        if (u->toast_b[0]) { td_cat(buf, " "); td_cat(buf, u->toast_b); }
+        sbg = C_TD_INK; sfg = C_WHITE;
+    } else if (u->simon_state == TD3_SIMON_WATCH) {
+        td_cat(buf, "WATCH THE 303 LINE...");
+    } else if (u->simon_state == TD3_SIMON_PLAY) {
+        td_cat(buf, "YOUR TURN!  ");
+        td_int(u->simon_pos, num); td_cat(buf, num);
+        td_cat(buf, " / ");
+        td_int(u->simon_len, num); td_cat(buf, num);
+        sbg = C_TD_INK; sfg = C_TD_BG;
+    } else if (u->simon_state == TD3_SIMON_WIN) {
+        td_cat(buf, "PURE ACID!  LEVEL UP!");
+        sbg = C_TD_ACC_ORG; sfg = C_WHITE;
+    } else {
+        td_cat(buf, "MELTED!  PLAY OR KEY:RETRY");
+        sbg = C_TD_LED_ON; sfg = C_WHITE;
+    }
+    td_bar(12, 97, 216, 17, buf, sbg, sfg);
+    cv_blit(0, 0);
+
+    /* Bottom half (y = 120..239): Progress Pips + 8 Big Light-Up Acid Piano Pads! */
+    cv_begin(240, 120, C_TD_BG);
+
+    /* Sequence progress pips (local y = 4..12) */
+    {
+        uint32_t n = u->simon_len;
+        int32_t pw = 11, gap = 2;
+        int32_t total = (int32_t)n * (pw + gap) - gap;
+        int32_t px0 = (240 - total) / 2;
+        for (uint32_t i = 0; i < n; i++) {
+            uint16_t pc = C_TD_BG_DARK;
+            if (u->simon_state == TD3_SIMON_WIN)
+                pc = C_TD_LED_GRN;
+            else if (u->simon_state == TD3_SIMON_WATCH)
+                pc = (i < u->simon_pos) ? C_TD_CHAR : (i == u->simon_pos && u->simon_lit < 8u ? C_TD_LED_ON : C_TD_BG_DARK);
+            else if (u->simon_state == TD3_SIMON_PLAY)
+                pc = (i < u->simon_pos) ? C_TD_LED_GRN : (i == u->simon_pos ? C_TD_INK : C_TD_BG_DARK);
+            else
+                pc = (i < u->simon_pos) ? C_TD_CHAR : C_TD_LED_ON;
+            cv_rect(px0 + (int32_t)i * (pw + gap), 4, pw, 8, C_TD_INK);
+            cv_rect(px0 + (int32_t)i * (pw + gap) + 1, 5, pw - 2, 6, pc);
+        }
+    }
+
+    /* 8 Big Tactile Silver/Acid Pads matching the FM-1's first 8 white keys! */
+    for (int i = 0; i < 8; i++) {
+        int32_t px = 9 + i * 28;
+        int lit = (u->simon_lit == (uint8_t)i);
+        td_led(px + 13, 22, 3, lit, C_TD_LED_ON);
+
+        uint16_t bg = lit ? C_TD_LED_ON : C_TD_SILV;
+        uint16_t fg = lit ? C_WHITE : C_TD_INK;
+        cv_rect(px, 31, 26, 66, C_TD_INK);
+        cv_rect(px + 1, 32, 24, 64, bg);
+        if (!lit)
+            td_hline(px + 1, 32, 24, C_TD_SILV_HI);
+
+        /* Bold note name + key number 1..8 */
+        td_text_cx(px, 48, 26, &FONT_XS, PAD_LBL[i], fg);
+        td_int(i + 1, num);
+        td_bar(px + 4, 74, 18, 16, num, lit ? C_TD_INK : C_TD_CHAR, lit ? C_TD_BG : C_TD_BG);
+    }
+
+    td_bar(4, 105, 232, 13, "KEYS 1-8:PLAY  SAVE:TO PAT  HOME:EXIT", C_TD_INK, C_TD_BG);
     cv_blit(0, 120);
 }
 
 /* ================= Public UI API ================= */
 void td3_ui_init(td3_ui_t *u)
 {
+    uint8_t *p = (uint8_t *)u;
+    for (uint32_t i = 0; i < sizeof(*u); i++) p[i] = 0u;
     u->view = TD3_VIEW_MAIN;
-    u->glo_cursor = 0;
     u->dirty_mask = 3u;
     u->active_knob = 0xFFu;
-    u->active_knob_until = 0u;
-    u->toast_a[0] = 0;
-    u->toast_b[0] = 0;
-    u->toast_until = 0u;
-    u->last_scope_seq = 0u;
+    u->simon_lit = 0xFFu;
+    u->next_blink_ms = 3200u;
 }
 
 void td3_ui_toast(td3_ui_t *u, const char *a, const char *b, uint32_t now_ms)
@@ -1007,11 +1485,49 @@ void td3_ui_toast(td3_ui_t *u, const char *a, const char *b, uint32_t now_ms)
     u->dirty_mask |= 1u;
 }
 
+void td3_ui_gaze(td3_ui_t *u, int16_t tx, int16_t ty, uint32_t now_ms)
+{
+    if (tx < -100) tx = -100;
+    if (tx > 100) tx = 100;
+    if (ty < -100) ty = -100;
+    if (ty > 100) ty = 100;
+    u->eye_tx = tx;
+    u->eye_ty = ty;
+    u->gaze_until = now_ms + 1200u;
+    u->last_input_ms = now_ms;
+}
+
+void td3_ui_expr(td3_ui_t *u, uint8_t expr, uint32_t dur_ms, uint32_t now_ms)
+{
+    u->expr_override = expr;
+    u->expr_until = now_ms + dur_ms;
+    u->last_input_ms = now_ms;
+    u->dirty_mask = 3u;
+}
+
+void td3_ui_spark(td3_ui_t *u, uint32_t dur_ms, uint32_t now_ms)
+{
+    u->spark_until = now_ms + dur_ms;
+    u->dirty_mask |= 2u;
+}
+
+void td3_ui_led_fx(td3_ui_t *u, uint8_t mode, uint32_t dur_ms, uint32_t now_ms)
+{
+    u->fx_led_mode = mode;
+    u->fx_led_start = now_ms;
+    u->fx_led_until = now_ms + dur_ms;
+}
+
 void td3_ui_draw(td3_ui_t *u, const td3_settings_t *cfg, const td3_bank_t *bank,
                  const td3_seq_t *seq, const td3_meter_t *meter, uint32_t now_ms)
 {
     if (!u->dirty_mask)
         return;
+    if (u->boot_until && now_ms < u->boot_until) {
+        draw_boot_anim(u, now_ms);
+        u->dirty_mask = 0u;
+        return;
+    }
     switch (u->view) {
     case TD3_VIEW_MAIN:
         if (u->dirty_mask & 1u) draw_main_top(u, cfg, seq, meter, now_ms);
@@ -1025,6 +1541,12 @@ void td3_ui_draw(td3_ui_t *u, const td3_settings_t *cfg, const td3_bank_t *bank,
         break;
     case TD3_VIEW_GLO:
         draw_glo_view(u, cfg, bank, seq);
+        break;
+    case TD3_VIEW_RAVE:
+        draw_rave_view(u, cfg, seq, meter, now_ms);
+        break;
+    case TD3_VIEW_SIMON:
+        draw_simon_view(u, cfg, seq, meter, now_ms);
         break;
     default:
         draw_main_top(u, cfg, seq, meter, now_ms);

@@ -161,6 +161,10 @@ void td3_dsp_init(td3_dsp_t *d)
     d->sm_dist_level = 0.65f;
     d->sm_master = 0.70f;
     d->sm_dist_mix = 0.0f;
+    d->aftertouch_target = 0.0f;
+    d->sm_aftertouch = 0.0f;
+    d->riser_target = 0.0f;
+    d->sm_riser = 0.0f;
 }
 
 void td3_dsp_note_on(td3_dsp_t *d, int32_t note, uint8_t accent, uint8_t slide_from)
@@ -333,6 +337,8 @@ void td3_dsp_render(td3_dsp_t *d, const td3_settings_t *cfg, td3_meter_t *meter,
         d->sm_dist_level += (t_dlevel   - d->sm_dist_level) * 0.0035f;
         d->sm_dist_mix   += (t_dist_mix - d->sm_dist_mix)   * 0.0050f;
         d->sm_master     += (master_gain - d->sm_master)    * 0.0040f;
+        d->sm_aftertouch += (d->aftertouch_target - d->sm_aftertouch) * 0.0045f;
+        d->sm_riser      += (d->riser_target - d->sm_riser) * (d->riser_target > d->sm_riser ? 0.00018f : 0.012f);
 
         /* 2. Authentic 303 RC Pitch Slide */
         d->pitch_cur += (d->pitch_target - d->pitch_cur) * d->slide_coeff;
@@ -403,7 +409,8 @@ void td3_dsp_render(td3_dsp_t *d, const td3_settings_t *cfg, td3_meter_t *meter,
         float env_depth = (0.35f + 4.95f * d->sm_envmod);
         float env_offset = -0.55f * d->sm_envmod;                       /* classic 303 closed-tail snap */
         float acc_boost = d->sm_accent * (1.75f * d->accent_c13 + 0.95f * d->accent_env) * acc_ext;
-        float cut_oct = base_oct + env_offset + d->meg * env_depth + acc_boost;
+        float expr_oct = 2.25f * d->sm_aftertouch + 3.10f * d->sm_riser;
+        float cut_oct = base_oct + env_offset + d->meg * env_depth + acc_boost + expr_oct;
         /* Clamp safely in [30 Hz .. 18500 Hz] */
         if (cut_oct < 4.90f)
             cut_oct = 4.90f;
@@ -420,7 +427,8 @@ void td3_dsp_render(td3_dsp_t *d, const td3_settings_t *cfg, td3_meter_t *meter,
         /* Filter coefficients for 2x oversampled TB-303 coupled diode ladder (omega_peak = 1.4530) */
         float g = fast_tan_vcf(FM_PI * (fc * 0.6882f) * TD3_INV_FS2);
         /* Resonance curve: smooth warm control low/mid, liquid acid squelch 65%..100% (k_crit = 22.105!) */
-        float r = d->sm_res;
+        float r = d->sm_res + 0.08f * d->sm_aftertouch + 0.24f * d->sm_riser;
+        if (r > 1.0f) r = 1.0f;
         float k = 21.4f * (r * (0.30f + 0.70f * r));
         /* Accent slightly increases perceived filter resonance bite (real 303 C13/Q interaction) */
         if (d->accent)
